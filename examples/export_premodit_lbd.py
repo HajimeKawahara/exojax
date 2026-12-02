@@ -18,7 +18,6 @@ accuracy benchmark. Pressures are the single broadener's partial pressure.
 
 import argparse
 import hashlib
-from importlib.metadata import version
 import json
 from pathlib import Path
 
@@ -84,7 +83,7 @@ def main():
     from jax import config
     config.update("jax_enable_x64", True)
     from exojax.database.exomol.api import MdbExomol
-    from exojax.opacity import OpaPremodit, save_lbd
+    from exojax.opacity import OpaPremodit, collect_lbd_metadata, save_lbd
 
     path = args.mdb_path.expanduser().resolve()
     definition = require_local_files(path, args.nu_range)
@@ -98,6 +97,10 @@ def main():
     nu_grid = np.geomspace(lo, hi, args.points)
     mdb = MdbExomol(path, nu_grid, backend="pyexocross", gpu_transfer=False,
                    bkgdatm=args.broadener, broadf_download=False, crit=0.0)
+    metadata = collect_lbd_metadata(
+        mdb, doi=args.doi, date_id=args.release,
+        valid_wavenumber_range=args.valid_range,
+    )
     from pyexocross.database.load_exomol import get_statesfile
 
     state_path = Path(get_statesfile(str(path.parents[2]) + "/", [molecule, isotope, linelist]))
@@ -107,22 +110,17 @@ def main():
     sources = [definition, path / f"{isotope}__{linelist}.pf", state_path, *mdb.trans_file]
     if broad_path is not None:
         sources.append(broad_path)
-    provenance = {
-        "isotopologue": isotope, "linelist": linelist,
-        "source_url": f"https://www.exomol.com/db/{molecule}/{isotope}/{linelist}/",
+    metadata["provenance"].update({
         "source_files": [fingerprint(source) for source in sources],
-        "loader": {"name": "pyexocross", "version": version("pyexocross")},
         "molecular_mass_source": definition.name,
         "premodit_settings": {"auto_trange_K": args.temperature_range, "diffmode": args.diffmode,
                               "broadening_resolution": {"mode": "manual", "value": 0.2}},
-        "line_selection": {"crit": 0.0, "crit_unit": "cm/molecule", "Ttyp": float(mdb.Ttyp),
-                           "elower_max": None, "wavenumber_range": args.nu_range},
-        "broadening": {"file": broad_path.name if broad_path else None,
-                       "default_hwhm_cm-1_per_bar": float(mdb.alpha_ref_def),
-                       "default_temperature_exponent": float(mdb.n_Texp_def),
-                       "fallback": "all_lines" if broad_path is None else "unmatched_lines_count_not_recorded"},
         "line_position_rule": "complete_fourth_column_else_state_energy_difference_per_file",
-    }
+    })
+    metadata["provenance"]["broadening"].update({
+        "file": broad_path.name if broad_path else None,
+        "fallback": "all_lines" if broad_path is None else "unmatched_lines_count_not_recorded",
+    })
     opa = OpaPremodit.from_snapshot(mdb.to_snapshot(), nu_grid,
                                    auto_trange=(tmin, tmax), diffmode=args.diffmode,
                                    broadening_resolution={"mode": "manual", "value": 0.2},
@@ -132,13 +130,11 @@ def main():
     p_eval = np.tile(args.pressures, len(temperatures))
     reference = np.asarray(opa.xsmatrix(t_eval, p_eval))
     output.mkdir(parents=True, exist_ok=True)
-    save_lbd(opa, targets[0], metadata={
-        "mol_name": molecule, "key_iso_ll": f"{isotope}__{linelist}",
-        "DOI": args.doi, "Date_ID": args.release, "broadener": args.broadener,
-        "valid_wavenumber_range": args.valid_range, "provenance": provenance,
-        "validation": {"status": "reference_only", "guard_convergence_checked": False,
-                       "temperatures_K": temperatures.tolist(), "pressures_bar": args.pressures},
-    })
+    metadata["validation"] = {
+        "status": "reference_only", "guard_convergence_checked": False,
+        "temperatures_K": temperatures.tolist(), "pressures_bar": args.pressures,
+    }
+    save_lbd(opa, targets[0], metadata=metadata)
     with targets[1].open("xb") as handle:
         np.savez_compressed(handle, nu_grid=nu_grid, temperature_K=t_eval, pressure_bar=p_eval,
                             cross_section_cm2_per_molecule=reference, profile_kernel="analytic")

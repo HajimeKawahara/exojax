@@ -29,7 +29,7 @@ by comparison with a wider calculation before distributing a real dataset.
     config.update("jax_enable_x64", True)
 
     from exojax.database.exomol.api import MdbExomol
-    from exojax.opacity import OpaPremodit, save_lbd, load_lbd
+    from exojax.opacity import OpaPremodit, collect_lbd_metadata, save_lbd, load_lbd
 
     nu_grid = np.geomspace(2000.0, 2010.0, 10000)  # cm^-1
     mdb = MdbExomol(
@@ -41,43 +41,52 @@ by comparison with a wider calculation before distributing a real dataset.
         crit=0.0,
         Ttyp=1000.0,
     )
+    metadata = collect_lbd_metadata(
+        mdb,
+        doi="10.1088/0067-0049/216/1/15",
+        date_id="co-h2-lbd-v1",
+        valid_wavenumber_range=(2001.0, 2009.0),
+    )
     opa = OpaPremodit.from_snapshot(
         mdb.to_snapshot(), nu_grid,
         auto_trange=(500.0, 1500.0), diffmode=2, nstitch=1,
     )
-    metadata = {
-        "mol_name": "CO",
-        "key_iso_ll": "12C-16O__Li2015",
-        "DOI": "10.1088/0067-0049/216/1/15",
-        "Date_ID": "co-h2-lbd-v1",
-        "broadener": "H2",
-        "valid_wavenumber_range": [2001.0, 2009.0],
-        "provenance": {
-            "loader": {"name": "pyexocross", "version": "1.1.16"},
-            "source_url": "https://www.exomol.com/db/CO/12C-16O/Li2015/",
-            "line_selection": {"crit": 0.0, "Ttyp": 1000.0, "elower_max": None},
-        },
-    }
     save_lbd(opa, "12C-16O__Li2015.H2.premodit.h5", metadata=metadata)
     arrays, saved_metadata = load_lbd("12C-16O__Li2015.H2.premodit.h5")
 
-The writer requires the four identity strings, ``broadener``,
-``valid_wavenumber_range`` and a JSON-compatible ``provenance`` dictionary.
-``DOI`` identifies the line-list publication; ``Date_ID`` identifies the LBD
-data release. Keep the source line-list release and source file hashes in
-``provenance``. Optional ``validation`` metadata can describe the tested
-temperature and pressure domain, comparison method and measured errors.
+``collect_lbd_metadata`` obtains the molecule, isotopologue, line-list name,
+broadener, installed backend version, ExoMol source URL, intensity/energy/range
+selection and available default broadening parameters from the live ``mdb``.
+It supports both PyExoCross and RADIS and returns JSON primitives without
+retaining the database or its arrays. Call it before discarding ``mdb``:
+snapshots and prepared calculators retain numerical inputs, not all of this
+source information. The collector does not download data or hash large files.
+
+Only the source publication ``doi``, LBD release identifier ``date_id`` and
+``valid_wavenumber_range`` are supplied by the caller. A database object does
+not reliably identify its publication DOI, and the new release label and
+usable interior interval are producer decisions. They become ``DOI`` and
+``Date_ID`` in the HDF5 metadata. Physical arrays, mass, reference temperatures,
+kernel settings, creation time and ExoJAX version are already collected by
+``save_lbd`` itself.
+
+The low-level writer still accepts an explicitly constructed metadata dictionary
+for synthetic or externally prepared inputs. It requires the four identity
+strings, ``broadener``, ``valid_wavenumber_range`` and a JSON-compatible
+``provenance`` dictionary. Keep source file hashes and any source release
+identifier in ``provenance``. Optional ``validation`` metadata can describe
+the tested temperature and pressure domain, comparison method and measured errors.
 Its default is an empty dictionary, which makes no precision claim. The usable
 interval must lie inside the generating grid and is supplied by the producer,
 not inferred by the writer.
 
 For reproducibility, also record the actual input files, broadening recipe,
-fallback widths and exponents, intensity-cutoff units and reference
-temperature, energy cutoff, and any additional line selection. Selecting
-PyExoCross does not by itself establish agreement with PyExoCross spectra:
+fallback usage and any additional line selection, such as a custom mask.
+These are not fully recoverable from database attributes. The export script
+below automatically hashes the local raw input files and records broadening
+file usage. Selecting PyExoCross does not by itself establish agreement with
+PyExoCross spectra:
 the ExoJAX adapter still calculates line strengths and assigns broadening.
-The snapshot and calculator do not preserve all source metadata, so collect
-it while constructing the molecular database.
 
 The writer uses standard lossless gzip and shuffle compression. It publishes
 the completed file only after writing succeeds and refuses to overwrite an

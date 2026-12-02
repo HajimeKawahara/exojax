@@ -6,13 +6,14 @@ import os
 import runpy
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import h5py
 import numpy as np
 import pytest
 
 from exojax.database.contracts import Lines, MDBMeta, MDBSnapshot
-from exojax.opacity import OpaPremodit, load_lbd, save_lbd
+from exojax.opacity import OpaPremodit, collect_lbd_metadata, load_lbd, save_lbd
 from exojax.opacity._common.profconv import calc_xsection_from_lsd_zeroscan
 from exojax.opacity.premodit import premodit
 
@@ -65,6 +66,84 @@ def metadata():
             "loader": {"name": "synthetic", "version": "1"},
         },
     }
+
+
+@pytest.fixture
+def export_mdb():
+    return SimpleNamespace(
+        dbtype="exomol", backend="pyexocross", simple_molecule_name="CO",
+        exact_molecule_name="12C-16O", database="synthetic", bkgdatm="He",
+        crit=np.float64(1e-25), Ttyp=np.float64(975.0), elower_max=np.float64(2000.0),
+        nurange=np.array([1000.0, 1004.0]), broadf=False,
+        alpha_ref_def=np.float64(0.07), n_Texp_def=np.float64(0.5),
+    )
+
+
+@pytest.mark.parametrize("backend", ["radis", "pyexocross"])
+def test_collected_metadata_survives_database_disposal(
+    tmp_path, make_opa, export_mdb, monkeypatch, backend
+):
+    export_mdb.backend = backend
+    queried = []
+
+    def installed_version(name):
+        queried.append(name)
+        return "test-installed-version"
+
+    monkeypatch.setattr("importlib.metadata.version", installed_version)
+    metadata = collect_lbd_metadata(
+        export_mdb, doi="synthetic-publication", date_id="synthetic-release",
+        valid_wavenumber_range=np.array([1000.5, 1003.5]),
+    )
+    # All metadata is detached, portable data rather than a reference to mdb.
+    encoded = json.dumps(metadata, allow_nan=False)
+    export_mdb.nurange[:] = [1.0, 2.0]
+    del export_mdb
+    assert json.dumps(metadata, allow_nan=False) == encoded
+    assert queried == [backend]
+    path = tmp_path / "collected.h5"
+    save_lbd(make_opa(), path, metadata=metadata)
+    _, loaded = load_lbd(path)
+    assert loaded["mol_name"] == "CO"
+    assert loaded["key_iso_ll"] == "12C-16O__synthetic"
+    assert loaded["DOI"] == "synthetic-publication"
+    assert loaded["Date_ID"] == "synthetic-release"
+    provenance = loaded["provenance"]
+    assert provenance["broadener"] == "He"
+    assert provenance["source_url"] == "https://www.exomol.com/db/CO/12C-16O/synthetic/"
+    assert provenance["loader"] == {"name": backend, "version": "test-installed-version"}
+    assert provenance["line_selection"] == {
+        "crit": 1e-25, "crit_unit": "cm/molecule", "Ttyp": 975.0,
+        "elower_max": 2000.0, "wavenumber_range": [1000.0, 1004.0],
+    }
+    assert provenance["broadening"]["use_broadening_file"] is False
+    assert provenance["broadening"]["fallback"] == "all_lines"
+
+
+def test_collector_preserves_open_selection_without_claiming_no_fallback(export_mdb, monkeypatch):
+    monkeypatch.setattr("importlib.metadata.version", lambda name: "test-version")
+    export_mdb.nurange = [-np.inf, np.inf]
+    export_mdb.elower_max = None
+    export_mdb.broadf = True
+    result = collect_lbd_metadata(
+        export_mdb, doi="synthetic-publication", date_id="test",
+        valid_wavenumber_range=[1000.5, 1003.5],
+    )
+    assert result["provenance"]["line_selection"]["wavenumber_range"] == [None, None]
+    assert result["provenance"]["line_selection"]["elower_max"] is None
+    # broadf=True alone cannot tell whether a file or all J values were found.
+    assert "fallback" not in result["provenance"]["broadening"]
+    json.dumps(result, allow_nan=False)
+
+
+@pytest.mark.parametrize("attribute,value", [("dbtype", "hitran"), ("backend", "unknown")])
+def test_collector_rejects_unknown_sources(export_mdb, attribute, value):
+    setattr(export_mdb, attribute, value)
+    with pytest.raises(ValueError):
+        collect_lbd_metadata(
+            export_mdb, doi="synthetic-publication", date_id="test",
+            valid_wavenumber_range=[1000.5, 1003.5],
+        )
 
 
 @pytest.mark.parametrize("diffmode", [0, 1, 2])

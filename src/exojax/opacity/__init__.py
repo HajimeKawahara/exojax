@@ -32,6 +32,7 @@ _ALIAS: Final[dict[str, str]] = {
     "saveopa": "exojax.opacity.io.ioopa:saveopa",
     "save_lbd": "exojax.opacity.premodit.lbd_io:save_lbd",
     "load_lbd": "exojax.opacity.premodit.lbd_io:load_lbd",
+    "collect_lbd_metadata": "exojax.opacity.premodit.lbd_io:collect_lbd_metadata",
 }
 
 __all__ = list(_ALIAS)          # tab completion & help()

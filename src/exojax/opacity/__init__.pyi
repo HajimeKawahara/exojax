@@ -13,6 +13,7 @@ from exojax.opacity.opacont import OpaMie as OpaMie
 from exojax.opacity.io.ioopa import saveopa as saveopa
 from exojax.opacity.premodit.lbd_io import save_lbd as save_lbd
 from exojax.opacity.premodit.lbd_io import load_lbd as load_lbd
+from exojax.opacity.premodit.lbd_io import collect_lbd_metadata as collect_lbd_metadata
 
 __all__: list[str] = [
     "build_premodit",
@@ -29,4 +30,5 @@ __all__: list[str] = [
     "saveopa",
     "save_lbd",
     "load_lbd",
+    "collect_lbd_metadata",
 ]

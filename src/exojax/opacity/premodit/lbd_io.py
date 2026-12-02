@@ -15,7 +15,7 @@ import tempfile
 import h5py
 import numpy as np
 
-__all__ = ["save_lbd", "load_lbd"]
+__all__ = ["collect_lbd_metadata", "save_lbd", "load_lbd"]
 
 _FORMAT = "exojax-premodit-lbd"
 _VERSION = "1.0"
@@ -187,6 +187,71 @@ def _validate(arrays, metadata):
         raise ValueError("validation and writer must be JSON objects.")
 
 
+def collect_lbd_metadata(mdb, *, doi, date_id, valid_wavenumber_range):
+    """Collect export metadata from a live ExoMol database before discarding it.
+
+    Molecular identity, broadener, installed loader version and line-selection
+    settings come from ``mdb``. The caller supplies the source publication DOI,
+    LBD release identifier and usable interval; these cannot be established
+    from the calculator's grid alone. Additional masks, source hashes and
+    accuracy measurements can be added to the returned metadata explicitly.
+
+    This reads database attributes only, without downloading or hashing files.
+    The result contains JSON primitives and does not retain the database or
+    its arrays. Both the RADIS and PyExoCross ExoMol backends are supported.
+    """
+    from importlib.metadata import version
+    from urllib.parse import quote
+
+    if getattr(mdb, "dbtype", None) != "exomol":
+        raise ValueError("LBD metadata collection requires an ExoMol database.")
+    backend = mdb.backend
+    if backend not in ("radis", "pyexocross"):
+        raise ValueError("Unsupported ExoMol loader for metadata collection.")
+    molecule = str(mdb.simple_molecule_name)
+    isotope = str(mdb.exact_molecule_name)
+    linelist = str(mdb.database)
+    # Open range endpoints are represented by null, not nonstandard JSON inf.
+    bounds = [None if x is None or np.isinf(x) else float(x) for x in mdb.nurange]
+    broadening = {"use_broadening_file": bool(mdb.broadf)}
+    for attribute, key in (
+        ("alpha_ref_def", "default_hwhm_cm-1_per_bar"),
+        ("n_Texp_def", "default_temperature_exponent"),
+    ):
+        value = getattr(mdb, attribute, None)
+        if value is not None:
+            broadening[key] = float(value)
+    if not mdb.broadf:
+        broadening["fallback"] = "all_lines"
+    provenance = {
+        "isotopologue": isotope,
+        "linelist": linelist,
+        "source_url": "https://www.exomol.com/db/"
+        + "/".join(quote(x, safe="") for x in (molecule, isotope, linelist))
+        + "/",
+        "loader": {"name": backend, "version": version(backend)},
+        "line_selection": {
+            "crit": float(mdb.crit),
+            "crit_unit": "cm/molecule",
+            "Ttyp": float(mdb.Ttyp),
+            "elower_max": None if mdb.elower_max is None else float(mdb.elower_max),
+            "wavenumber_range": bounds,
+        },
+        "broadening": broadening,
+    }
+    return _json_copy(
+        {
+            "mol_name": molecule,
+            "key_iso_ll": f"{isotope}__{linelist}",
+            "DOI": doi,
+            "Date_ID": date_id,
+            "broadener": str(mdb.bkgdatm),
+            "valid_wavenumber_range": [float(x) for x in valid_wavenumber_range],
+            "provenance": provenance,
+        }
+    )
+
+
 def save_lbd(opa, path, *, metadata):
     """Export an initialized, float64 ExoMol OpaPremodit to a portable .h5 file.
 
@@ -195,6 +260,7 @@ def save_lbd(opa, path, *, metadata):
     ``valid_wavenumber_range`` inside the computation grid, and a JSON-compatible
     ``provenance`` dict describing sources and generation choices. Optional
     ``validation`` records separately established accuracy limits.
+    Use :func:`collect_lbd_metadata` to obtain the database-derived fields.
 
     Existing paths are never overwritten. Validation and writing complete in a
     temporary sibling file before atomic publication. No backend or line arrays
