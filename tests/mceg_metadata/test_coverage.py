@@ -1,4 +1,4 @@
-"""Apply a small review policy to MCEG's native coverage report."""
+"""Optional provider policy for MCEG's native coverage report."""
 
 from copy import deepcopy
 from hashlib import sha256
