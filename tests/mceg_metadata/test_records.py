@@ -3,6 +3,8 @@
 from importlib.metadata import distribution
 import json
 from pathlib import Path
+import shutil
+import subprocess
 
 import pytest
 
@@ -15,6 +17,44 @@ ROOT = Path(__file__).resolve().parents[2]
 CONTRACTS = ROOT / "mceg/contracts"
 FAMILIES = ("planck", "lte_line_opacity", "atmospheric_columns", "thermal_emission",
             "transmission", "spectral_observation")
+SNAPSHOT_PREFIX = "mceg/evidence/initial_review/source_snapshot/"
+INITIAL_REVIEW_REVISION = "b3e1dc822b4be28f9189910305ae4bb91c666349"
+
+
+@pytest.fixture(scope="module")
+def historical_root(tmp_path_factory):
+    """Reconstruct historical paths from Git and retained execution artifacts."""
+    roots = {}
+
+    def prepare(contract, subject_id):
+        subject = next(item for item in contract.subjects if item.id == subject_id)
+        revision = subject.implementation.revision
+        key = (contract.model.id, subject_id, revision)
+        if key not in roots:
+            root = tmp_path_factory.mktemp("historical-review")
+            paths = set(subject.selected_files)
+            paths.update(binding.source for binding in contract.bindings)
+            paths.update(artifact.source for evidence in contract.evidence
+                         for artifact in evidence.artifacts)
+            for source in sorted(paths):
+                target = (root / source).resolve()
+                target.relative_to(root)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                if source.startswith("src/"):
+                    target.write_bytes(subprocess.check_output(
+                        ["git", "show", f"{revision}:{source}"], cwd=ROOT))
+                elif source.startswith(SNAPSHOT_PREFIX) or source == "mceg/requirements.txt":
+                    original = source.removeprefix(SNAPSHOT_PREFIX)
+                    target.write_bytes(subprocess.check_output(
+                        ["git", "show", f"{INITIAL_REVIEW_REVISION}:{original}"], cwd=ROOT))
+                else:
+                    retained = (ROOT / source).resolve()
+                    retained.relative_to(ROOT)
+                    shutil.copyfile(retained, target)
+            roots[key] = root
+        return roots[key]
+
+    return prepare
 
 
 def assert_native_review_checks(report, assessment):
@@ -47,7 +87,7 @@ def test_installed_mceg_matches_the_pinned_revision():
 
 
 @pytest.mark.parametrize("family", FAMILIES)
-def test_native_definitions_local_reviews_and_selected_sources(family):
+def test_native_definitions_local_reviews_and_selected_sources(family, historical_root):
     path = CONTRACTS / (family + ".yaml")
     contract = load_contract(path)
     assert contract.schema_version == "0.6"
@@ -65,19 +105,21 @@ def test_native_definitions_local_reviews_and_selected_sources(family):
             assert record.id.startswith("exojax."), (collection, record.id)
     pending = {item.target for item in contract.follow_ups if item.target_kind == "assessment"}
     for assessment in contract.assessments:
-        report = check_contract(path, {}, assessment.id, root=ROOT)
+        root = historical_root(contract, assessment.subject)
+        report = check_contract(path, {}, assessment.id, root=root)
         assert_native_review_checks(report, assessment)
         if assessment.kind == "evidence_support" and assessment.status == "unknown":
             assert assessment.id in pending, "Unknown support needs an explicit follow-up"
 
 
 @pytest.mark.parametrize("digest", ["0" * 64, None], ids=["changed_artifact", "removed_artifacts"])
-def test_recorded_contradiction_does_not_hide_artifact_defects(tmp_path, digest):
+def test_recorded_contradiction_does_not_hide_artifact_defects(tmp_path, digest, historical_root):
     path = CONTRACTS / "spectral_observation.yaml"
     contract = load_contract(path)
     assessment = next(item for item in contract.assessments
                       if item.kind == "evidence_support" and item.status == "contradicted")
-    report = check_contract(path, {}, assessment.id, root=ROOT)
+    root = historical_root(contract, assessment.subject)
+    report = check_contract(path, {}, assessment.id, root=root)
     assert_native_review_checks(report, assessment)
     selected = report["integrity"]["artifact_hashes"][0]
     altered = contract.model_copy(deep=True)
@@ -91,8 +133,38 @@ def test_recorded_contradiction_does_not_hide_artifact_defects(tmp_path, digest)
         artifact.sha256 = digest
     changed = tmp_path / "changed.json"
     changed.write_text(altered.model_dump_json())
-    report = check_contract(changed, {}, assessment.id, root=ROOT)
+    report = check_contract(changed, {}, assessment.id, root=root)
     assert next(item["status"] for item in report["checks"]
                 if item["name"] == "artifact_hashes") == ("UNKNOWN" if digest is None else "FAIL")
     with pytest.raises(AssertionError):
         assert_native_review_checks(report, assessment)
+
+
+@pytest.mark.parametrize("source, check", [
+    ("src/exojax/postproc/response.py", "selected_files"),
+    (SNAPSHOT_PREFIX + "src/exojax/signal/convolve.py", "selected_files"),
+    (SNAPSHOT_PREFIX + "tests/model_contracts/test_core_models.py", "artifact_hashes"),
+    ("mceg/requirements.txt", "artifact_hashes"),
+    ("mceg/evidence/initial_review/pytest.log", "artifact_hashes"),
+])
+def test_historical_review_rejects_changed_bytes(tmp_path, historical_root, source, check):
+    path = CONTRACTS / "spectral_observation.yaml"
+    contract = load_contract(path)
+    assessment = next(item for item in contract.assessments
+                      if item.kind == "evidence_support" and item.status == "contradicted")
+    root = tmp_path / "review"
+    shutil.copytree(historical_root(contract, assessment.subject), root)
+    target = root / source
+    target.write_bytes(target.read_bytes() + b"\n# changed bytes\n")
+    report = check_contract(path, {}, assessment.id, root=root)
+    assert next(item["status"] for item in report["checks"] if item["name"] == check) == "FAIL"
+    with pytest.raises(AssertionError):
+        assert_native_review_checks(report, assessment)
+
+
+def test_historical_review_requires_recorded_revision(historical_root):
+    contract = load_contract(CONTRACTS / "spectral_observation.yaml")
+    subject = contract.subjects[0]
+    subject.implementation.revision = "0" * 40
+    with pytest.raises(subprocess.CalledProcessError):
+        historical_root(contract, subject.id)

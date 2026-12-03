@@ -14,9 +14,9 @@ evidence, not physical validation or a guarantee for every input shape.
 
 The new spectral-observation Subject and Assessment apply only to these cases.
 The initial contradicted Assessment and execution receipts are retained. The two
-changed historical files are preserved under
-`../initial_review/source_snapshot/`, and their historical file references now
-resolve there with the original hashes. Other historical judgments are not
+changed historical files are preserved in Git and restored for inspection as
+described in `../initial_review/source_snapshot/README.md`. Their historical
+references and hashes remain unchanged. Other historical judgments are not
 renewed.
 
 PR #705 corrected the same missing inverse FFT length in `olaconv`; this fix
