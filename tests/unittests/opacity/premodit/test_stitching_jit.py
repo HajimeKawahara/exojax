@@ -67,8 +67,17 @@ def test_stitched_values_and_temperature_pressure_gradients(
         ])
 
     tolerance = 1e-11 if enable_x64 else 2e-5
+    actual = np.asarray(matrix(parameters))
+    expected = np.asarray(vectors(parameters))
+    absolute_tolerance = 1e-32
+    if not enable_x64:
+        # Float32 FFT roundoff in faint wings scales with each layer's peak,
+        # not its local opacity. Keep the relative check for stronger features.
+        scale = np.max(np.abs(expected), axis=-1, keepdims=True)
+        actual, expected = actual / scale, expected / scale
+        absolute_tolerance = 4 * np.finfo(expected.dtype).eps
     np.testing.assert_allclose(
-        matrix(parameters), vectors(parameters), rtol=tolerance, atol=1e-32
+        actual, expected, rtol=tolerance, atol=absolute_tolerance
     )
 
     def objective(parameters):
