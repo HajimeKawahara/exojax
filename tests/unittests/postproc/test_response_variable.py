@@ -20,6 +20,23 @@ def _weighted_response(response, *args):
     return jnp.linspace(0.5, 1.5, values.size, dtype=values.dtype) @ values
 
 
+@pytest.mark.parametrize("dtype, amplitude", [(np.float32, 1e38), (np.float64, 1e308)])
+@pytest.mark.parametrize("sign", [-1, 1])
+def test_variable_gaussian_normalizes_before_accumulating_large_spectra(
+    dtype, amplitude, sign,
+):
+    nus = jnp.linspace(4000., 4010., 128, dtype=dtype)
+    actual = ipgauss_variable_sampling(
+        jnp.array([4002., 4005., 4008.], dtype=dtype),
+        nus,
+        jnp.full(nus.shape, sign * amplitude, dtype=dtype),
+        jnp.full(3, 20., dtype=dtype),
+        jnp.asarray(0., dtype=dtype),
+    )
+    assert np.all(np.isfinite(actual))
+    np.testing.assert_allclose(actual, sign * amplitude, rtol=1e-6)
+
+
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])
 @pytest.mark.parametrize("rv", [-5.0, 5.0])
 def test_variable_gaussian_values_and_gradients(dtype, rv):

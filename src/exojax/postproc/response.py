@@ -194,7 +194,8 @@ def ipgauss_variable_sampling(nusd, nus, spectrum, beta_variable, RV):
         log_nusd_each, beta_each = arr
         dvgrid = c * (log_nusd_each - log_nus)
         kernel = jnp.exp(-((dvgrid + RV) ** 2) / (2.0 * beta_each**2))
-        return carry, (kernel @ spectrum) / jnp.sum(kernel)
+        kernel = kernel / jnp.sum(kernel)
+        return carry, kernel @ spectrum
 
     _, F_convolved = scan(convolve_ipgauss_scan, 0, (log_nusd, beta_variable))
     return F_convolved
