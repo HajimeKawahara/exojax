@@ -17,11 +17,13 @@ ROOT = Path(__file__).resolve().parents[2]
 CONTRACTS = ROOT / "mceg/contracts"
 FAMILIES = ("planck", "lte_line_opacity", "atmospheric_columns", "thermal_emission",
             "transmission", "spectral_observation")
+SNAPSHOT_PREFIX = "mceg/evidence/initial_review/source_snapshot/"
+INITIAL_REVIEW_REVISION = "b3e1dc822b4be28f9189910305ae4bb91c666349"
 
 
 @pytest.fixture(scope="module")
 def historical_root(tmp_path_factory):
-    """Inspect recorded Git sources alongside retained test/execution artifacts."""
+    """Reconstruct historical paths from Git and retained execution artifacts."""
     roots = {}
 
     def prepare(contract, subject_id):
@@ -41,6 +43,10 @@ def historical_root(tmp_path_factory):
                 if source.startswith("src/"):
                     target.write_bytes(subprocess.check_output(
                         ["git", "show", f"{revision}:{source}"], cwd=ROOT))
+                elif source.startswith(SNAPSHOT_PREFIX) or source == "mceg/requirements.txt":
+                    original = source.removeprefix(SNAPSHOT_PREFIX)
+                    target.write_bytes(subprocess.check_output(
+                        ["git", "show", f"{INITIAL_REVIEW_REVISION}:{original}"], cwd=ROOT))
                 else:
                     retained = (ROOT / source).resolve()
                     retained.relative_to(ROOT)
@@ -136,6 +142,9 @@ def test_recorded_contradiction_does_not_hide_artifact_defects(tmp_path, digest,
 
 @pytest.mark.parametrize("source, check", [
     ("src/exojax/postproc/response.py", "selected_files"),
+    (SNAPSHOT_PREFIX + "src/exojax/signal/convolve.py", "selected_files"),
+    (SNAPSHOT_PREFIX + "tests/model_contracts/test_core_models.py", "artifact_hashes"),
+    ("mceg/requirements.txt", "artifact_hashes"),
     ("mceg/evidence/initial_review/pytest.log", "artifact_hashes"),
 ])
 def test_historical_review_rejects_changed_bytes(tmp_path, historical_root, source, check):

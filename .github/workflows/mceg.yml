@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'mceg/**'
+      - 'tests/mceg_metadata/**'
       - 'tests/model_contracts/**'
       - 'tests/conftest.py'
       - 'tests/unittests/rt/**'
@@ -51,7 +52,7 @@ jobs:
             diff -u "mceg/contracts/$family.yaml" "$RUNNER_TEMP/$family.yaml"
           done
       - name: Check native coverage, review pins and separation
-        run: python -m pytest -q mceg/tests
+        run: python -m pytest -q --confcutdir=tests/mceg_metadata tests/mceg_metadata
 
   provider:
     name: Compare selected provider kernels
@@ -89,7 +90,7 @@ jobs:
       - name: Install ordinary build and selected test dependencies
         run: python -m pip install build pytest 'jax[cpu]' numpy scipy
       - name: Remove the optional companion from this checkout
-        run: rm -rf mceg tests/model_contracts .github/workflows/mceg.yml
+        run: rm -rf mceg tests/mceg_metadata tests/model_contracts .github/workflows/mceg.yml
       - name: Build and install the ordinary package
         run: |
           python -m build

@@ -6,8 +6,16 @@ import subprocess
 import sys
 import tomllib
 
+from mceg.layout import check_layout
+
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_record_directory_contains_no_python_source():
+    reports = check_layout([ROOT])
+    assert len(reports) == 1
+    assert reports[0]["checks"][0]["status"] == "PASS", reports
 
 
 def test_runtime_and_default_tests_do_not_require_the_companion():
@@ -15,7 +23,8 @@ def test_runtime_and_default_tests_do_not_require_the_companion():
     for requirement in project["project"]["dependencies"] + project["build-system"]["requires"]:
         assert not requirement.lower().startswith(("mceg", "planetlib")), requirement
     for path in project["tool"]["pytest"]["ini_options"]["testpaths"]:
-        assert not path.startswith("mceg") and "model_contracts" not in path
+        assert not path.startswith("mceg")
+        assert "mceg_metadata" not in path and "model_contracts" not in path
     for path in (ROOT / "src/exojax").rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text(), filename=str(path))):
             names = ([alias.name for alias in node.names] if isinstance(node, ast.Import)

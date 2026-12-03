@@ -44,10 +44,17 @@ The dedicated workflow checks three independent environments:
 3. A provider-only environment builds and exercises ExoJAX with the companion
    removed and without MCEG or Planetlib installed.
 
-Metadata-only checks live in `mceg/tests/`, outside `tests/conftest.py`, which
-imports JAX. Provider comparisons live in `tests/model_contracts/`; the ordinary
-pytest target remains `tests/unittests`. Standard Sphinx and wheel builds do
-not generate or validate MCEG records.
+Metadata-only checks live in `tests/mceg_metadata/` and run explicitly with
+`--confcutdir=tests/mceg_metadata` to exclude `tests/conftest.py`, which imports
+JAX. Provider comparisons live in `tests/model_contracts/`; the ordinary pytest
+target remains `tests/unittests`. Standard Sphinx and wheel builds do not
+generate or validate MCEG records.
+
+The [MCEG record-directory policy](https://github.com/HajimeKawahara/mceg/blob/0830544664d8723e4f4a3b89eab9decc0db01553/docs/en/initialization.md#record-directory-layout)
+reserves `mceg/` for declarative records, documentation and evidence data. Python
+tests, tools and source snapshots belong outside it. The optional metadata suite
+uses MCEG's native layout check; a layout PASS alone does not prove dependency
+separation.
 
 ## Definition and implementation ownership
 
@@ -82,15 +89,16 @@ manifests identify selected files rather than an exhaustive transitive lock.
 
 The contracts use MCEG schema `0.6`; the inventory independently uses
 `inventory_version: '0.1'`. The optional requirements pin MCEG
-`4034c9259c9c2e7d55243d69f3ab2f22c9cc7d88`. At that revision, `mceg init`
-produces an older schema-0.2 draft; these contracts are authored and checked
+`0830544664d8723e4f4a3b89eab9decc0db01553`. At that revision, `mceg init`
+produces a schema-0.2 draft; these contracts are authored and checked
 with native `ContractV06` instead of treating that example as a schema upgrade.
+Historical Contexts and execution receipts retain their original MCEG revision.
 
-The native specifications define [symbolic source precedence](https://github.com/HajimeKawahara/mceg/blob/4034c9259c9c2e7d55243d69f3ab2f22c9cc7d88/docs/en/symbolic.md),
-[model connections](https://github.com/HajimeKawahara/mceg/blob/4034c9259c9c2e7d55243d69f3ab2f22c9cc7d88/docs/en/mathematical_models.md),
-[bindings and review pins](https://github.com/HajimeKawahara/mceg/blob/4034c9259c9c2e7d55243d69f3ab2f22c9cc7d88/docs/en/equations.md),
-[coverage](https://github.com/HajimeKawahara/mceg/blob/4034c9259c9c2e7d55243d69f3ab2f22c9cc7d88/docs/en/coverage.md)
-and [assessment history](https://github.com/HajimeKawahara/mceg/blob/4034c9259c9c2e7d55243d69f3ab2f22c9cc7d88/docs/en/assessment_lifecycle.md).
+The native specifications define [symbolic source precedence](https://github.com/HajimeKawahara/mceg/blob/0830544664d8723e4f4a3b89eab9decc0db01553/docs/en/symbolic.md),
+[model connections](https://github.com/HajimeKawahara/mceg/blob/0830544664d8723e4f4a3b89eab9decc0db01553/docs/en/mathematical_models.md),
+[bindings and review pins](https://github.com/HajimeKawahara/mceg/blob/0830544664d8723e4f4a3b89eab9decc0db01553/docs/en/equations.md),
+[coverage](https://github.com/HajimeKawahara/mceg/blob/0830544664d8723e4f4a3b89eab9decc0db01553/docs/en/coverage.md)
+and [assessment history](https://github.com/HajimeKawahara/mceg/blob/0830544664d8723e4f4a3b89eab9decc0db01553/docs/en/assessment_lifecycle.md).
 MCEG supplies `load_contract`, `to_sympy`, native record serialization,
 `mathematical_model_digest`, `check_contract`, `Inventory` and `check_coverage`.
 Planetlib's existing build command supplies pinned external-definition selection.
@@ -108,7 +116,8 @@ From the repository root, in the appropriate optional environment:
 
 ```sh
 python -m pip install -r mceg/requirements.txt
-python -m pytest -q mceg/tests
+python -m pytest -q --confcutdir=tests/mceg_metadata tests/mceg_metadata
+python -m mceg check .
 python -m mceg coverage . --json
 ```
 
@@ -144,12 +153,17 @@ failures still fail CI.
 
 Historical checks read `src/` files from each Subject's recorded Git revision
 into a temporary inspection root. Retained tests, configuration, execution
-artifacts and existing snapshots are copied from the checkout and remain subject
-to their recorded hashes. Run these checks from a checkout containing the
-recorded commits; the companion CI fetches full history. Missing revisions fail
-the check. Source changes do not require committed copies of the old Python
-modules or changes to historical bindings and review pins. Current source
-coverage and provider comparisons continue to inspect the working checkout.
+artifacts and Git-restored source snapshots remain subject to their recorded
+hashes. The two legacy `source_snapshot/` paths and the recorded optional
+requirements are reconstructed only in that temporary root from commit
+`b3e1dc822b4be28f9189910305ae4bb91c666349`, as
+documented in the [snapshot retention record](evidence/initial_review/source_snapshot/README.md).
+Their historical references, receipts and review pins are unchanged. Run these
+checks from a checkout containing the recorded commits; the companion CI fetches
+full history. Missing revisions fail the check. The native layout check inspects
+the current record directory; historical hash checks reconstruct the earlier
+paths without executing the restored Python. Current source coverage and
+provider comparisons continue to inspect the working checkout.
 
 Source correspondence, sampled numerical comparisons, derivative checks and
 physical applicability have distinct Claims and scopes. A passed test is not
@@ -160,7 +174,7 @@ and Contexts.
 
 Preserve published Quantity, Equation and MathematicalModel IDs/revisions.
 Add a new revision or explicit variant when meanings or connections change.
-Retain original Assessments, source snapshots and execution artifacts. A new
-source hash, import lock or successful structural check does not renew a
+Retain original Assessments, retrievable source revisions and execution
+artifacts. A new source hash, import lock or successful structural check does not renew a
 judgment. Review the affected model choices and record a new execution before
 claiming that previous numerical evidence applies to a changed implementation.
