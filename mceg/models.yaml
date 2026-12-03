@@ -329,6 +329,11 @@ files:
     role: support
     note: Python Protocols for partition-function and broadening injection; these are runtime interfaces, not MCEG
       integration.
+  src/exojax/opacity/premodit/lbd_io.py:
+    sha256: 0ba4ec7a9fe50eead568b71891d5d84127ea8f9027e3d27e0d6320d0ef3de7b4
+    role: support
+    note: HDF5 serialization, schema checks and provenance collection for prepared PreMODIT arrays. Stores existing
+      coefficient encoding, constants and evaluation conventions; does not evaluate opacity or establish scientific accuracy.
 models:
 - id: exojax.spectral.planck
   description: Blackbody flux per wavenumber with the actual kernel constants. The linked four-relation composition
