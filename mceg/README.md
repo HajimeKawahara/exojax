@@ -50,7 +50,7 @@ JAX. Provider comparisons live in `tests/model_contracts/`; the ordinary pytest
 target remains `tests/unittests`. Standard Sphinx and wheel builds do not
 generate or validate MCEG records.
 
-The [MCEG record-directory policy](https://github.com/HajimeKawahara/mceg/blob/0830544664d8723e4f4a3b89eab9decc0db01553/docs/en/initialization.md#record-directory-layout)
+The [MCEG record-directory policy](https://github.com/HajimeKawahara/mceg/blob/d9ed9d7d2f5641707c2dcbcd51404744536f166f/docs/en/initialization.md#record-directory-layout)
 reserves `mceg/` for declarative records, documentation and evidence data. Python
 tests, tools and source snapshots belong outside it. The optional metadata suite
 uses MCEG's native layout check; a layout PASS alone does not prove dependency
@@ -89,16 +89,16 @@ manifests identify selected files rather than an exhaustive transitive lock.
 
 The contracts use MCEG schema `0.6`; the inventory independently uses
 `inventory_version: '0.1'`. The optional requirements pin MCEG
-`0830544664d8723e4f4a3b89eab9decc0db01553`. At that revision, `mceg init`
+`d9ed9d7d2f5641707c2dcbcd51404744536f166f`. At that revision, `mceg init`
 produces a schema-0.2 draft; these contracts are authored and checked
 with native `ContractV06` instead of treating that example as a schema upgrade.
 Historical Contexts and execution receipts retain their original MCEG revision.
 
-The native specifications define [symbolic source precedence](https://github.com/HajimeKawahara/mceg/blob/0830544664d8723e4f4a3b89eab9decc0db01553/docs/en/symbolic.md),
-[model connections](https://github.com/HajimeKawahara/mceg/blob/0830544664d8723e4f4a3b89eab9decc0db01553/docs/en/mathematical_models.md),
-[bindings and review pins](https://github.com/HajimeKawahara/mceg/blob/0830544664d8723e4f4a3b89eab9decc0db01553/docs/en/equations.md),
-[coverage](https://github.com/HajimeKawahara/mceg/blob/0830544664d8723e4f4a3b89eab9decc0db01553/docs/en/coverage.md)
-and [assessment history](https://github.com/HajimeKawahara/mceg/blob/0830544664d8723e4f4a3b89eab9decc0db01553/docs/en/assessment_lifecycle.md).
+The native specifications define [symbolic source precedence](https://github.com/HajimeKawahara/mceg/blob/d9ed9d7d2f5641707c2dcbcd51404744536f166f/docs/en/symbolic.md),
+[model connections](https://github.com/HajimeKawahara/mceg/blob/d9ed9d7d2f5641707c2dcbcd51404744536f166f/docs/en/mathematical_models.md),
+[bindings and review pins](https://github.com/HajimeKawahara/mceg/blob/d9ed9d7d2f5641707c2dcbcd51404744536f166f/docs/en/equations.md),
+[coverage](https://github.com/HajimeKawahara/mceg/blob/d9ed9d7d2f5641707c2dcbcd51404744536f166f/docs/en/coverage.md)
+and [assessment history](https://github.com/HajimeKawahara/mceg/blob/d9ed9d7d2f5641707c2dcbcd51404744536f166f/docs/en/assessment_lifecycle.md).
 MCEG supplies `load_contract`, `to_sympy`, native record serialization,
 `mathematical_model_digest`, `check_contract`, `Inventory` and `check_coverage`.
 Planetlib's existing build command supplies pinned external-definition selection.
