@@ -63,16 +63,9 @@ jobs:
           name: unit-test-results-py${{ matrix.python-version }}
           path: results/*.xml
 
-      # Download artifacts so the publish step can glob over them
-      - name: Download Artifacts
-        if: ${{ always() }}
-        uses: actions/download-artifact@v4
-        with:
-          path: artifacts
-
-      # Publish test results to the Checks tab and PR comment
+      # Publish this job's local report without downloading it again.
       - name: Publish Unit Test Results
         if: ${{ always() }}
         uses: EnricoMi/publish-unit-test-result-action@v2
         with:
-          files: artifacts/**/*.xml
+          files: results/*.xml
