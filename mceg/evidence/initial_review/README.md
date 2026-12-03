@@ -28,9 +28,3 @@ The recorded interpreter and PYTHONPATH describe the local capture environment;
 the companion workflow creates its own isolated environment. Future CI runs do
 not rewrite these artifacts or automatically renew any assessment. Append a new
 run and scoped assessment after a reviewed change; preserve this record.
-
-`source_snapshot/src/exojax/postproc/response.py` preserves the response code
-used by this run and the odd-length fix. Historical artifact paths, selected
-sources, and the corresponding binding pins point to those unchanged bytes.
-Saved receipts retain their original paths and binding digests; this relocation
-does not renew any assessment.

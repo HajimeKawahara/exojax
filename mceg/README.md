@@ -142,6 +142,15 @@ insufficient for this provider policy. A recorded contradiction is allowed only
 as the native `recorded_support` outcome; structural, binding, source or artifact
 failures still fail CI.
 
+Historical checks read `src/` files from each Subject's recorded Git revision
+into a temporary inspection root. Retained tests, configuration, execution
+artifacts and existing snapshots are copied from the checkout and remain subject
+to their recorded hashes. Run these checks from a checkout containing the
+recorded commits; the companion CI fetches full history. Missing revisions fail
+the check. Source changes do not require committed copies of the old Python
+modules or changes to historical bindings and review pins. Current source
+coverage and provider comparisons continue to inspect the working checkout.
+
 Source correspondence, sampled numerical comparisons, derivative checks and
 physical applicability have distinct Claims and scopes. A passed test is not
 an empirical validation or an all-input correctness proof. Shared tests are

@@ -22,6 +22,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Historical reviews inspect sources at their recorded Git revisions.
+          fetch-depth: 0
       - uses: actions/checkout@v4
         with:
           repository: HajimeKawahara/planetlib
