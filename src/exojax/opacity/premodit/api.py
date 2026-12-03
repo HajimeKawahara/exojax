@@ -6,16 +6,12 @@ optimized parameter grids and efficient memory management.
 """
 
 from copy import copy
-from functools import partial
 import logging
 from typing import Optional, Union, Literal, Dict, Any, Tuple, List
 import jax.numpy as jnp
 import numpy as np
-from jax import checkpoint
-from jax import checkpoint_policies
-from jax.lax import dynamic_slice, scan
 from exojax.opacity.base import OpaCalc
-from exojax.signal.ola import overlap_and_add, overlap_and_add_matrix
+from exojax.opacity.premodit.stitching import xsmatrix_stitch, xsvector_stitch
 from exojax.opacity import initspec
 from exojax.opacity.premodit.lbderror import optimal_params
 from exojax.opacity.premodit.info import PreMODITInfo
@@ -757,39 +753,16 @@ class OpaPremodit(OpaCalc):
 
         if self.nstitch > 1:
 
-            def floop(icarry, lbd_coeff):
-                nu_grid_each = dynamic_slice(
-                    self.nu_grid, (icarry * self.div_length,), (self.div_length,)
-                )
-                xsv_nu = self.xsvector_stitch[self.diffmode](
-                    T,
-                    P,
-                    nsigmaD,
-                    lbd_coeff,
-                    self.Tref,
-                    R,
-                    nu_grid_each,
-                    elower_grid,
-                    multi_index_uniqgrid,
-                    ngamma_ref_grid,
-                    n_Texp_grid,
-                    qt,
-                    self.Tref_broadening,
-                    self.filter_length_oneside,
-                    self.Twt,
-                )
-
-                return icarry + 1, xsv_nu
-
-            _, xsv_matrix = scan(floop, 0, self.lbd_coeff_reshaped)
-
-            xsv_matrix = xsv_matrix / self.nu_grid_extended_array
-            xsv_ola_stitch = overlap_and_add(
-                xsv_matrix, self.output_length, self.div_length
+            xsv = xsvector_stitch(
+                T, P, nsigmaD, self.lbd_coeff_reshaped, self.Tref, R,
+                self.nu_grid, elower_grid, multi_index_uniqgrid,
+                ngamma_ref_grid, n_Texp_grid, qt, self.Tref_broadening,
+                self.Twt, self.nu_grid_extended_array,
+                kernel=self.xsvector_stitch[self.diffmode],
+                div_length=self.div_length,
+                filter_length_oneside=self.filter_length_oneside,
+                output_length=self.output_length,
             )
-            xsv = xsv_ola_stitch[
-                self.filter_length_oneside : -self.filter_length_oneside
-            ]
 
         elif self.nstitch == 1:
             xsvector_func = self.xsvector_close[self.diffmode]
@@ -845,41 +818,16 @@ class OpaPremodit(OpaCalc):
 
         if self.nstitch > 1:
 
-            @partial(
-                checkpoint, policy=checkpoint_policies.dots_with_no_batch_dims_saveable
+            return xsmatrix_stitch(
+                Tarr, Parr, self.Tref, R, self.lbd_coeff_reshaped,
+                self.nu_grid, ngamma_ref_grid, n_Texp_grid,
+                multi_index_uniqgrid, elower_grid, self.molmass, qtarr,
+                self.Tref_broadening, self.Twt, self.nu_grid_extended_array,
+                kernel=self.xsmatrix_stitch[self.diffmode],
+                div_length=self.div_length,
+                filter_length_oneside=self.filter_length_oneside,
+                output_length=self.output_length,
             )
-            def floop(icarry, lbd_coeff):
-                nu_grid_each = dynamic_slice(
-                    self.nu_grid, (icarry * self.div_length,), (self.div_length,)
-                )
-                xsm_nu = self.xsmatrix_stitch[self.diffmode](
-                    Tarr,
-                    Parr,
-                    self.Tref,
-                    R,
-                    lbd_coeff,
-                    nu_grid_each,
-                    ngamma_ref_grid,
-                    n_Texp_grid,
-                    multi_index_uniqgrid,
-                    elower_grid,
-                    self.molmass,
-                    qtarr,
-                    self.Tref_broadening,
-                    self.filter_length_oneside,
-                    self.Twt,
-                )
-
-                return icarry + 1, xsm_nu
-
-            _, xsm_matrix = scan(floop, 0, self.lbd_coeff_reshaped)
-            xsm_matrix = xsm_matrix / self.nu_grid_extended_array[:, jnp.newaxis, :]
-            xsmatrix_ola_stitch = overlap_and_add_matrix(
-                xsm_matrix, self.output_length, self.div_length
-            )
-            return xsmatrix_ola_stitch[
-                :, self.filter_length_oneside : -self.filter_length_oneside
-            ]
 
         elif self.nstitch == 1:
             xsmatrix_func = self.xsmatrix_close[self.diffmode]

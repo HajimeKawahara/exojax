@@ -223,7 +223,7 @@ files:
     note: API and model-boundary inspection identifies continuum.cia, continuum.hminus, continuum.mie. Detailed
       scientific review remains pending; this hash is not validation.
   src/exojax/opacity/premodit/api.py:
-    sha256: e47486ff9d59a5deb1ce61cc51798e371b99674c11fd470e390e35b704bf1259
+    sha256: 1086b1e6478b9d4f0de91a41c0ea7cfb04d30bb88d4d9228b2f36c671984733a
     role: model
     note: API and model-boundary inspection identifies opacity.premodit.order0, opacity.premodit.order1, opacity.premodit.order2.
       Detailed scientific review remains pending; this hash is not validation.
@@ -232,6 +232,11 @@ files:
     role: model
     note: API and model-boundary inspection identifies opacity.premodit.order0, opacity.premodit.order1, opacity.premodit.order2.
       Detailed scientific review remains pending; this hash is not validation.
+  src/exojax/opacity/premodit/stitching.py:
+    sha256: 8e40679ac81a65e99b488f307408a7f7d67c65a0c7163a5ea9cf239803e77c1e
+    role: model
+    note: Sequential PreMODIT stitching and eager compilation boundaries for orders 0, 1, and 2.
+      Per-stitch kernels and checkpoint policy are retained; this hash is not scientific validation.
   src/exojax/opacity/providers.py:
     sha256: b7e54590521c7ea137387e1b79cff920f81c0f0f7e038477240cfd981ba91905
     role: model
@@ -427,6 +432,8 @@ models:
       diffmode: 0
   - path: src/exojax/opacity/premodit/premodit.py
     settings: *id001
+  - path: src/exojax/opacity/premodit/stitching.py
+    settings: *id001
   contracts:
   - path: mceg/contracts/lte_line_opacity.yaml
     model_id: exojax.lte_line_opacity
@@ -441,6 +448,8 @@ models:
       diffmode: 1
   - path: src/exojax/opacity/premodit/premodit.py
     settings: *id002
+  - path: src/exojax/opacity/premodit/stitching.py
+    settings: *id002
   contracts:
   - path: mceg/contracts/lte_line_opacity.yaml
     model_id: exojax.lte_line_opacity
@@ -454,6 +463,8 @@ models:
     settings: &id003
       diffmode: 2
   - path: src/exojax/opacity/premodit/premodit.py
+    settings: *id003
+  - path: src/exojax/opacity/premodit/stitching.py
     settings: *id003
   contracts:
   - path: mceg/contracts/lte_line_opacity.yaml
