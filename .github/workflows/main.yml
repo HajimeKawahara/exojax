@@ -52,8 +52,14 @@ jobs:
           MPLBACKEND: Agg
         run: |
           mkdir -p results
-          # Use --junitxml (correct long option name)
-          python -m pytest tests/unittests tests/integration/offline --durations=20 --junitxml results/pytest.xml
+          # Release unit-test fixtures and JAX caches before the heavier
+          # offline tests. Run both suites even if the first one fails.
+          pytest_status=0
+          python -m pytest tests/unittests --durations=20 \
+            --junitxml results/pytest-unit.xml || pytest_status=1
+          python -m pytest tests/integration/offline --durations=20 \
+            --junitxml results/pytest-offline.xml || pytest_status=1
+          exit "$pytest_status"
 
       # Upload raw JUnit XML as an artifact (useful for debugging)
       - name: Upload Unit Test Results
