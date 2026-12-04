@@ -82,10 +82,11 @@ files:
     note: API and model-boundary inspection identifies data.partition_functions. Detailed scientific review remains
       pending; this hash is not validation.
   src/exojax/database/core/abscoeff.py:
-    sha256: 8d89511ebb6e33f01cca3fe3de35dacd1980ddd3aba5443c0b8d22b577ac8039
+    sha256: 5b9def99a0f22a85aa2f5f81ac7ac69542a325ee71b5e2e801f250e23449731d
     role: model
-    note: API and model-boundary inspection identifies continuum.cia. Detailed scientific review remains pending;
-      this hash is not validation.
+    note: API and model-boundary inspection identifies continuum.cia. Optional cached wavenumber lookup retains
+      temperature-first coefficient mixing, endpoint derivatives and legacy bins. Detailed scientific review
+      remains pending; this hash is not validation.
   src/exojax/database/core/broadening.py:
     sha256: 941baede9603921b47d3bbcbc5902740046123f101875824dcd50b197404b563
     role: model
@@ -218,10 +219,11 @@ files:
     note: API and model-boundary inspection identifies opacity.modit. Detailed scientific review remains pending;
       this hash is not validation.
   src/exojax/opacity/opacont.py:
-    sha256: 290361eac4930ad4ed9907f53b11106091ff6bef1d4fe99ed00189bcb6d02951
+    sha256: e8b304f7ef83ba78d213cc48c4856946a0c5765a8b3158258f2d6675eb1922ad
     role: model
-    note: API and model-boundary inspection identifies continuum.cia, continuum.hminus, continuum.mie. Detailed
-      scientific review remains pending; this hash is not validation.
+    note: API and model-boundary inspection identifies continuum.cia, continuum.hminus, continuum.mie. CIA caches
+      fixed-grid indices and weights during construction; temperature and coefficient inputs remain dynamic.
+      Detailed scientific review remains pending; this hash is not validation.
   src/exojax/opacity/premodit/api.py:
     sha256: 1086b1e6478b9d4f0de91a41c0ea7cfb04d30bb88d4d9228b2f36c671984733a
     role: model

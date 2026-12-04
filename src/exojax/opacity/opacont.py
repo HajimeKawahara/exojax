@@ -20,8 +20,13 @@ import numpy as np
 from jax import vmap
 
 from exojax.opacity.base import OpaCont
-from exojax.database.core.abscoeff import interp_logacia_matrix
-from exojax.database.core.abscoeff import interp_logacia_vector
+from exojax.database.core.abscoeff import (
+    _digitize_logacia_matrix,
+    _digitize_logacia_vector,
+    _interp_logacia_matrix,
+    _interp_logacia_vector,
+    _interpolation_indices_and_weights,
+)
 from exojax.database.hminus import log_hminus_continuum
 from exojax.database.mie import mie_lognormal
 from exojax.opacity.rayleigh import xsvector_rayleigh_gas
@@ -36,6 +41,8 @@ class OpaCIA(OpaCont):
     
     Computes continuum opacity from molecular collisions such as H2-H2, H2-He,
     N2-N2, etc. Uses pre-computed CIA databases from HITRAN or other sources.
+    Wavenumber lookup uses the JAX precision selected at initialization. Create
+    a new calculator when changing either grid, precision or interpolation method.
     
     Attributes:
         method: Always "cia" for this calculator
@@ -75,6 +82,12 @@ class OpaCIA(OpaCont):
         self.nu_grid = nu_grid
         self.cdb = cdb
         self.wavenumber_interpolation = wavenumber_interpolation
+        if wavenumber_interpolation == "interp":
+            self._wavenumber_lookup = _interpolation_indices_and_weights(
+                nu_grid, cdb.nucia
+            )
+        else:
+            self._wavenumber_lookup = jnp.digitize(nu_grid, cdb.nucia)
         self.ready = True
 
     def logacia_vector(self, T: float) -> jnp.ndarray:
@@ -86,13 +99,17 @@ class OpaCIA(OpaCont):
         Returns:
             Logarithm of absorption coefficient [Nnus] at T in units of cm⁵
         """
-        return interp_logacia_vector(
+        if self.wavenumber_interpolation == "interp":
+            interpolate = _interp_logacia_vector
+        else:
+            interpolate = _digitize_logacia_vector
+        return interpolate(
             T,
             self.nu_grid,
             self.cdb.nucia,
             self.cdb.tcia,
             self.cdb.logac,
-            self.wavenumber_interpolation,
+            self._wavenumber_lookup,
         )
 
     def logacia_matrix(
@@ -107,13 +124,17 @@ class OpaCIA(OpaCont):
         Returns:
             Logarithm of absorption coefficient [Nlayer, Nnus] in units of cm⁵
         """
-        return interp_logacia_matrix(
+        if self.wavenumber_interpolation == "interp":
+            interpolate = _interp_logacia_matrix
+        else:
+            interpolate = _digitize_logacia_matrix
+        return interpolate(
             temperatures,
             self.nu_grid,
             self.cdb.nucia,
             self.cdb.tcia,
             self.cdb.logac,
-            self.wavenumber_interpolation,
+            self._wavenumber_lookup,
         )
 
 
