@@ -60,8 +60,9 @@ def test_activate_with_exomol_extend(frame_type, tmp_path):
     mdb.broadf = False
     mdb.broad_file = tmp_path / "FeH.broad"
     mdb.broad_file.touch()
+    mdb.broad_files = {mdb.bkgdatm: mdb.broad_file}
     mdb.alpha_ref_def, mdb.n_Texp_def = 0.07, 0.5
-    mdb.engine = "pytables" if frame_type == "pandas" else "vaex"
+    mdb.engine = "vaex" if frame_type == "vaex" else "pytables"
     if frame_type == "vaex":
         vaex = pytest.importorskip("vaex")
         mdb.df = vaex.from_pandas(exomol_lines, copy_index=False)
