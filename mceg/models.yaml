@@ -263,9 +263,10 @@ files:
     note: API and model-boundary inspection identifies observation.rotation. Detailed scientific review remains
       pending; this hash is not validation.
   src/exojax/postproc/response.py:
-    sha256: 6cf4941286c55091d66b4f26042d5090e0ebf06d22caa00f2ad1538c8dd2692c
+    sha256: 0e6cd9ba5dafe46d3e933873753a6d3ebe0f05a45de51f188c1006ff273e965f
     role: model
-    note: API and model-boundary inspection identifies observation.doppler, observation.gaussian. Detailed scientific
+    note: API and model-boundary inspection identifies observation.doppler, observation.gaussian. Variable-width
+      sampling precomputes log coordinates and normalizes each kernel before accumulation. Detailed scientific
       review remains pending; this hash is not validation.
   src/exojax/postproc/spin_rotation.py:
     sha256: 41d5e99ea31bffa64c18ba43fcdcf2cfc999d385660db132343aab913f2dd447
