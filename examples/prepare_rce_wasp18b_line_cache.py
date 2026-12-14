@@ -57,12 +57,12 @@ def build_transition_cache(raw_path, states, definition, partition_at_reference,
     """Reproduce RADIS's full-frame calculation while keeping one batch in RAM.
 
     Uniform three-column files and finite four-column files are supported.
-    Mixed missing/present wavenumbers are rejected: RADIS's full-frame fallback
-    recomputes every wavenumber when any row is missing, which is not local to a
-    batch. Row order and the global CSV index are retained.
+    Mixed missing/present wavenumbers are rejected because older RADIS versions
+    recompute every wavenumber when any row is missing. Row order and the global
+    CSV index are retained.
     """
     import pandas as pd
-    from radis.api.exomolapi import pickup_gE
+    from radis.api import exomolapi
     from radis.lbl.base import linestrength_from_Einstein
 
     raw_path = Path(raw_path)
@@ -103,7 +103,7 @@ def build_transition_cache(raw_path, states, definition, partition_at_reference,
                         raise ValueError("Mixed missing/present transition wavenumbers across batches are unsupported")
                     if not current_missing and not np.all(np.isfinite(trans.nu_lines)):
                         raise ValueError("Transition wavenumbers must be finite")
-                    trans = pickup_gE(
+                    trans = exomolapi.pickup_gE(
                         states, trans, definition, skip_optional_data=not optional_quantum_states,
                         engine="pytables",
                     )
@@ -123,8 +123,13 @@ def build_transition_cache(raw_path, states, definition, partition_at_reference,
             if rows == 0:
                 raise ValueError(f"Transition source contains no rows: {raw_path}")
             store.create_table_index("df", columns=["index", "nu_lines"])
-            if store.get_storer("df").nrows != rows:
+            storer = store.get_storer("df")
+            if storer.nrows != rows:
                 raise ValueError("Transition cache row count is inconsistent")
+            # RADIS uses this marker to decide whether to rebuild the cache.
+            metadata = getattr(exomolapi, "NU_LINES_SOURCE_METADATA", None)
+            if metadata is not None:
+                storer.attrs.metadata = metadata
             store.flush(fsync=True)
         # Publish atomically without replacing a concurrently created cache.
         try:
