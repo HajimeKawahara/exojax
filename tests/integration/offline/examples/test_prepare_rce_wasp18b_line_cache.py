@@ -81,9 +81,27 @@ def test_streamed_cache_matches_native_radis(helper, datasets, columns, optional
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     stamp = path.stat().st_mtime_ns
     assert helper.build_transition_cache(raw, states, definition, partition, rows_per_chunk=17)["reused"]
+    # RADIS must also reuse the cache after the raw transitions are removed.
+    raw.unlink()
+    MdbExomol(streamed, [1., 1.e9], engine="pytables", broadf_download=False,
+              gpu_transfer=False, activation=False, optional_quantum_states=optional)
     assert path.stat().st_mtime_ns == stamp
     assert hashlib.sha256(path.read_bytes()).hexdigest() == digest
     assert not list(streamed.glob("*.part"))
+
+
+@pytest.mark.parametrize("metadata", [None, {"nu_lines_source": "states"}])
+def test_streamed_cache_records_radis_wavenumber_source(helper, datasets, monkeypatch, metadata):
+    from radis.api import exomolapi
+    from radis.api.hdf5 import DataFileManager
+
+    # Cover RADIS versions before and after radis/radis#1073.
+    if metadata is None:
+        monkeypatch.delattr(exomolapi, "NU_LINES_SOURCE_METADATA", raising=False)
+    else:
+        monkeypatch.setattr(exomolapi, "NU_LINES_SOURCE_METADATA", metadata, raising=False)
+    result = helper.build_transition_cache(*inputs(datasets[1]), rows_per_chunk=73)
+    assert DataFileManager("pytables").read_metadata(result["path"]) == (metadata or {})
 
 
 def test_failed_batch_never_publishes_cache(helper, datasets, monkeypatch):
