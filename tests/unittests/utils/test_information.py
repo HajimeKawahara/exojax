@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from numpy.testing import assert_allclose
 
-from exojax.utils.information import linear_gaussian_diagnostics
+from exojax.utils.information import linear_gaussian_diagnostics, normal_space_diagnostics
 
 
 def test_correlated_linear_gaussian_posterior():
@@ -207,3 +207,72 @@ def test_complex_inputs_raise(argument):
     inputs[argument] = inputs[argument].astype(complex)
     with pytest.raises((TypeError, ValueError)):
         linear_gaussian_diagnostics(**inputs)
+
+
+def test_normal_space_three_bins():
+    # Section 5 of the normal-space note. The mean absorption shifts the intercept.
+    jac = np.array([[1, -1], [1, 0], [1, 1]])
+    g = np.array([[-1], [-3], [-1]])
+    out = normal_space_diagnostics([0.5, -1, 0.5], jac, g, [1, 1, 1])
+    assert_allclose(out["normal_responses"][:, 0], [2 / 3, -4 / 3, 2 / 3])
+    assert_allclose(out["absorption"][:, 0], [-5 / 3, 0], atol=1e-14)
+    assert_allclose(out["q"], [8 / 3])
+    assert_allclose(out["eta"], [8 / 33])
+    assert_allclose(out["score"], [2])
+    assert_allclose(out["z"], [np.sqrt(1.5)])
+    assert_allclose(out["amplitude"], [0.75])
+    assert_allclose(out["delta_chi2"], [1.5])
+
+
+def test_normal_space_matches_independent_weighted_refits():
+    # A rank-deficient baseline and a residual with a nonzero tangent component.
+    jac = np.array([[1, 2], [2, 4], [1, 2], [0, 0]])
+    candidates = np.array([[2, 0], [1, -1], [0, 2], [1, 2]])
+    sigma = np.array([1.0, 0.5, 2.0, 0.2])
+    residual = np.array([0.1, -0.4, 2.0, -0.3])
+    out = jax.jit(normal_space_diagnostics)(residual, jac, candidates, sigma)
+    j, g, r = jac / sigma[:, None], candidates / sigma[:, None], residual / sigma
+    normal = out["normal_responses"]
+    assert out["rank"] == 1
+    assert_allclose(j.T @ normal, 0, atol=1e-13)
+    assert_allclose(j @ out["absorption"] + normal, g, atol=1e-13)
+    r0 = r - j @ np.linalg.lstsq(j, r, rcond=None)[0]
+    assert_allclose(out["normal_residual"], r0)
+    for i, column in enumerate(g.T):
+        model = np.column_stack([j, column])
+        solution = np.linalg.lstsq(model, r, rcond=None)[0]
+        r1 = r - model @ solution
+        assert_allclose(out["amplitude"][i], solution[-1])
+        assert_allclose(out["delta_chi2"][i], r0 @ r0 - r1 @ r1)
+
+
+def test_nonnegative_search_rejects_wrong_sign_and_degenerate_candidates():
+    g = np.array([1.0, -1.0, 0.0])
+    candidates = np.column_stack([g, -2 * g, np.ones(3), np.zeros(3)])
+    out = normal_space_diagnostics(
+        g, np.ones((3, 1)), candidates, np.ones(3), nonnegative=True
+    )
+    assert_allclose(out["q"], [2, 8, 0, 0])
+    assert_allclose(out["z"], [np.sqrt(2), -np.sqrt(2), np.nan, np.nan])
+    assert_allclose(out["eta"], [1, 1, 0, np.nan])
+    assert_allclose(out["amplitude"], [1, 0, 0, 0])
+    assert_allclose(out["delta_chi2"], [2, 0, 0, 0])
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("residual", [[1], [1]]),
+        ("jacobian", [1, 1]),
+        ("responses", [1, 1]),
+        ("responses", [[1], [np.inf]]),
+        ("noise_std", [1, 0]),
+    ],
+)
+def test_normal_space_invalid_inputs(field, value):
+    inputs = dict(
+        residual=[1, 1], jacobian=[[1], [1]], responses=[[1], [1]], noise_std=[1, 1]
+    )
+    inputs[field] = value
+    with pytest.raises(ValueError, match=field):
+        normal_space_diagnostics(**inputs)

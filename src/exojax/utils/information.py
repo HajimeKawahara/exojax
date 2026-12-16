@@ -1,8 +1,24 @@
 """Local linear-Gaussian diagnostics for differentiable spectral models."""
 
-from jax.core import Tracer
+from __future__ import annotations
+
 import jax.numpy as jnp
 import numpy as np
+from jax.core import Tracer
+
+__all__ = ["linear_gaussian_diagnostics", "normal_space_diagnostics"]
+
+
+def _check_inputs(**arrays):
+    for name, value in arrays.items():
+        if jnp.issubdtype(value.dtype, jnp.complexfloating):
+            raise ValueError(f"{name} must be real.")
+        if not isinstance(value, Tracer):
+            concrete = np.asarray(value)
+            if not np.all(np.isfinite(concrete)):
+                raise ValueError(f"{name} must be finite.")
+            if name in ("noise_std", "prior_std") and np.any(concrete <= 0):
+                raise ValueError(f"{name} must be strictly positive.")
 
 
 def linear_gaussian_diagnostics(jacobian, noise_std, prior_std):
@@ -74,17 +90,7 @@ def linear_gaussian_diagnostics(jacobian, noise_std, prior_std):
         raise ValueError("noise_std must have shape (nobs,).")
     if prior_std.shape != (npar,):
         raise ValueError("prior_std must have shape (npar,).")
-    for name, value in (
-        ("jacobian", jacobian), ("noise_std", noise_std), ("prior_std", prior_std)
-    ):
-        if jnp.issubdtype(value.dtype, jnp.complexfloating):
-            raise ValueError(f"{name} must be real.")
-        if not isinstance(value, Tracer):
-            concrete = np.asarray(value)
-            if not np.all(np.isfinite(concrete)):
-                raise ValueError(f"{name} must be finite.")
-            if name != "jacobian" and np.any(concrete <= 0):
-                raise ValueError(f"{name} must be strictly positive.")
+    _check_inputs(jacobian=jacobian, noise_std=noise_std, prior_std=prior_std)
 
     whitened = jacobian / noise_std[:, None]
     scaled = whitened * prior_std[None, :]
@@ -110,4 +116,87 @@ def linear_gaussian_diagnostics(jacobian, noise_std, prior_std):
         "information_bits": jnp.sum(log_precision) / (2.0 * jnp.log(2.0)),
         "singular_values": singular_values,
         "parameter_modes": modes,
+    }
+
+
+def normal_space_diagnostics(
+    residual, jacobian, responses, noise_std, *, nonnegative: bool = False
+):
+    """Score individual candidate amplitudes after locally refitting a model.
+
+    Each column is a separate proposed addition to the same baseline. Include
+    the observation operator in both derivatives. Existing parameters are
+    locally unconstrained. For fixed correlated noise, prewhiten all three
+    inputs with the same factor and pass unit standard deviations.
+
+    The thin SVD discards singular values below a relative tolerance of
+    10 * max(nobs, npar) * machine epsilon. The same tolerance applies to
+    each normal response relative to its unprojected norm. Use float64 and
+    physically scaled parameter coordinates for large or ill-conditioned fits.
+
+    Args:
+        residual: Data minus baseline prediction, shape (nobs,).
+        jacobian: Baseline derivatives, shape (nobs, npar).
+        responses: Derivatives at zero candidate amplitude, shape (nobs, ncand).
+        noise_std: Fixed positive independent standard deviations, shape (nobs,).
+        nonnegative: Constrain each new amplitude to be nonnegative.
+
+    Returns:
+        A dict with numerical rank, whitened normal residual and responses,
+        and absorption coefficients (J+ G in whitened coordinates). Per column,
+        q is the efficient information, score is the profile likelihood slope,
+        eta is the fraction of response power in the normal space, z is the
+        signed standardized score, and amplitude and delta_chi2 give the local
+        optimum and improvement. A numerically tangent candidate has zero
+        improvement and amplitude by convention, with undefined z (NaN).
+        A zero response also has undefined eta (NaN).
+    """
+    residual, jacobian, responses, noise_std = map(
+        jnp.asarray, (residual, jacobian, responses, noise_std)
+    )
+    if jacobian.ndim != 2 or min(jacobian.shape) == 0:
+        raise ValueError("jacobian must have nonempty shape (nobs, npar).")
+    nobs = jacobian.shape[0]
+    if residual.shape != (nobs,) or noise_std.shape != (nobs,):
+        raise ValueError("residual and noise_std must have shape (nobs,).")
+    if responses.ndim != 2 or responses.shape[0] != nobs or not responses.shape[1]:
+        raise ValueError("responses must have nonempty shape (nobs, ncand).")
+    _check_inputs(
+        residual=residual, jacobian=jacobian, responses=responses, noise_std=noise_std
+    )
+    r = residual / noise_std
+    j = jacobian / noise_std[:, None]
+    g = responses / noise_std[:, None]
+
+    # Mask discarded modes to keep static shapes under jit. Never form I - J J+.
+    u, s, vt = jnp.linalg.svd(j, full_matrices=False)
+    tol = 10 * max(j.shape) * jnp.finfo(s.dtype).eps
+    keep = s > tol * s[0]
+    basis = u * keep
+    coordinates = basis.T @ g
+    normal = g - basis @ coordinates
+    r_perp = r - basis @ (basis.T @ r)
+    b = vt.T @ (coordinates / jnp.where(keep, s, 1)[:, None])
+
+    # Reject projection roundoff relative to each candidate's own scale.
+    power = jnp.sum(g**2, axis=0)
+    q = jnp.sum(normal**2, axis=0)
+    resolved = q > tol**2 * power
+    normal = jnp.where(resolved, normal, 0)
+    q = jnp.where(resolved, q, 0)
+    score = normal.T @ r_perp
+    safe_q = jnp.where(resolved, q, 1)
+    allowed_score = jnp.where(nonnegative, jnp.maximum(score, 0), score)
+    amplitude = allowed_score / safe_q
+    return {
+        "rank": keep.sum(),
+        "normal_residual": r_perp,
+        "normal_responses": normal,
+        "absorption": b,
+        "q": q,
+        "score": score,
+        "eta": jnp.where(power > 0, q / power, jnp.nan),
+        "z": jnp.where(resolved, score / jnp.sqrt(safe_q), jnp.nan),
+        "amplitude": amplitude,
+        "delta_chi2": amplitude * allowed_score,
     }
