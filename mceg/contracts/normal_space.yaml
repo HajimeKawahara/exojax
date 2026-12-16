@@ -1,0 +1,90 @@
+schema_version: '0.6'
+model:
+  id: exojax.retrieval.normal_space
+  name: Local normal-space search for a missing absorber
+  description: Project whitened residuals and candidate derivatives off the fitted Jacobian by thin SVD. Rank single additions by profiled chi-square reduction.
+  implementation: &implementation
+    repository: https://github.com/HajimeKawahara/exojax
+    revision: 1d37b4ef6d35a324fa70161fed59ec0e3b96d261
+    entry_points:
+    - src/exojax/utils/information.py:normal_space_diagnostics
+    - examples/luh16_normal_space.py:search
+assumptions:
+- statement: Fixed Gaussian errors, a local linearization and unconstrained baseline parameters. Each candidate has an independent trial at zero amplitude.
+  evidence: [exojax.normal.note]
+limitations:
+- statement: The Luhman 16B example fixes T(P), gravity, bulk composition and limb darkening. It uses diagonal errors and a weak HITRAN CO2 control. The withheld feature was selected after exploring the full data. The scores do not measure detection significance or Bayesian evidence.
+  evidence: [exojax.normal.run]
+domains:
+- kind: numerical_evaluation
+  status: documented
+  conditions: [CPU float64, fixed pixel errors, nonnegative candidate MMR in ppm by mass]
+  description: The bundled CRIRES spectrum with 3872 fitted pixels and 117 withheld pixels at 23360-23373 Angstrom.
+  evidence: [exojax.normal.run]
+subjects:
+- id: exojax.normal.source
+  implementation: *implementation
+  selected_files:
+    src/exojax/utils/information.py: ec1feea4d8f7081c1afa6e405d7baa9f683fda51844bdd46546e901a01852870
+    tests/unittests/utils/test_information.py: 985e184db6e80db9c5a3307f044dc422bf7e7282d5948761ab773d7752ffcbee
+    examples/luh16_normal_space.py: 3e6663d21ba002ccbccae83f588b33cc821ea186f9d8371313d682b37e94f71f
+    examples/luhman16b_spectra.csv: 838006cc0d8376eae24c6e8be8efd9eccf0292d5e9a7cf87ef360a1d707d0616
+    examples/parameters.dat: 15118c0e9aeab4d9705d0d27c1b5dfbd8e41769709f2dc4d9485fe70ee1828cb
+    examples/tarr.dat: 959f21888f76aa66a4c3a8897e9e7eb437b4dd48ed969c317e5070720c8cf646
+contexts:
+- id: exojax.normal.luh16b
+  scope: Adaptation of https://arxiv.org/abs/2511.23018 using the four local PreMODIT caches. The execution record identifies external inputs and versions.
+  settings:
+    baseline: CO, H2O, CH4, cloud pressure, RV, projected rotation and four normalizations
+    candidates: HF and CO2 separately
+    rank_tolerance: 10 * max(nobs, npar) * machine epsilon
+claims:
+- id: exojax.normal.ranking
+  revision: '1'
+  kind: numerical_verification
+  statement: HF ranks above CO2 for both the local nonnegative score and the nonlinear refit, and improves prediction of the withheld window.
+  scope: This example and input selection only.
+evidence:
+- id: exojax.normal.note
+  kind: theory
+  summary: For a nonnegative addition use max(0, S)^2 / q when q is positive, where S is the projected inner product and q the squared normal response norm.
+  sources: [retrieval_model_normal_space_ja.pdf]
+  scope: Sections 2-6, 8 and 11 of the supplied technical note, version 1.0.
+  provenance:
+    role: primary
+    location: Local PDF, SHA-256 fd83ff7e818a2c7e6675aa0796687bea92395beaf1b168e4983f975ea7097a26
+    inspection: inspected
+    note: The three-bin calculation supplies the analytic unit test.
+- id: exojax.normal.run
+  kind: numerical_test
+  subject: exojax.normal.source
+  context: exojax.normal.luh16b
+  summary: Fit the HF-free baseline, rank both derivatives, refit each addition and predict the reserved pixels.
+  sources: [mceg/evidence/normal_space/run.txt]
+  scope: Single conditional comparison with external opacities and fixed noise.
+  result: passed
+  artifacts:
+  - source: mceg/evidence/normal_space/run.txt
+    sha256: 09a0994c8dbf5c7c34b34abc65935d4c9617521e745d2428bafa6ffdf8970846
+  provenance:
+    role: primary
+    location: mceg/evidence/normal_space/run.txt
+    inspection: inspected
+    note: Numerical execution and summary of input hashes. The archive excludes the external data.
+assessments:
+- id: exojax.normal.comparison
+  kind: evidence_support
+  origin: reviewed
+  claim: exojax.normal.ranking
+  claim_revision: '1'
+  subject: exojax.normal.source
+  context: exojax.normal.luh16b
+  method:
+    id: exojax.normal.refit
+    revision: '1'
+    description: Compare local and nonlinear improvement on identical fitting pixels and check the sign of the withheld improvement.
+  evidence: [exojax.normal.note, exojax.normal.run]
+  status: supported
+  reasons:
+  - HF reduced fitting chi-square by 758.124 against a prediction of 750.706. CO2 stayed at the lower boundary to numerical accuracy.
+  - HF reduced withheld chi-square by 3015.790. It still underpredicted the depth of the strongest feature.

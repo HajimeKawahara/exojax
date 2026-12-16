@@ -1,0 +1,46 @@
+Luhman 16B, 2026-12-17
+ExoJAX 1d37b4ef6d35a324fa70161fed59ec0e3b96d261
+Python 3.12.2, JAX/JAXlib 0.10.0 CPU float64, NumPy 2.1.0, SciPy 1.17.1, RADIS 0.16.3, Zarr 3.1.5
+
+python -m pytest -q tests/unittests/utils/test_information.py
+39 passed in 8.75s
+
+python examples/luh16_normal_space.py /path/to/CO2.par --allow-version-mismatch
+Baseline CO + H2O + CH4: 3872 pixels, rank 10, chi2 = 20576.750
+Withheld: 117 pixels, chi2 = 3793.687
+Proposed addition: HF (abundances in ppm by mass)
+Gas         q    eta        Z    ppm_loc  ppm_fit   dchi2_loc  dchi2_fit  dchi2_test
+HF    4.1e+03  0.929    27.40     0.4299   0.5338     750.706    758.124    3015.790
+CO2   4.5e-09  0.961   -15.26     0.0000   0.0000       0.000     -0.000      -0.000
+
+Improvements are baseline minus extended chi-square. Negative zeros reflect rounding.
+The withheld window checks prediction conditional on an existing atmosphere and a
+known HF line. It was chosen after an exploratory fit of the full spectrum.
+
+External file SHA-256
+CO2.par        23d1508f42885d8c9c68d1a2fb5965763cd85cfcbe3ab2f850c8b1d24a71d1a5
+H2-H2_2011.cia 14f56ff889a474402136be721fcc286921a1b47ce5f7c3dff90af2d4c74b20e5
+H2-He_2011.cia 4f0eb9cd69a1c383f53a1431495bae0c01a30a41cc1b8433c2d726763ff45431
+CO2 input from HITRANonline, 2026-11-10, isotope 1 selected by the example
+https://hitran.org/lbl/api?iso_ids_list=7,8,9,10,11,12,13,14,121,15,120,122&numin=4050&numax=6900
+
+Local PreMODIT caches from ExoJAX 2.2.dev136+g944160244, checked for grid agreement
+SHA-256 over sorted relative file paths, each followed by NUL and raw file SHA-256
+opaCO.zarr  aa5e37042f54228cf239642917cafdd5bb4997608dd5cf5f5ac97f777b5b1c7a
+opaH2O.zarr fee4b0a0040b6c68009a54fd4889257e72e98042bc0c90d83ded562b9c8ef411
+opaCH4.zarr 11bc43a089d1d6e63d6ad396f973d763b46df090af630e07e7b266d5ae9e0168
+opaHF.zarr  e74969081e209321fb3b668bc0168da2946515b7af639bc756142166f4f2d43b
+
+Additional checks with HITRAN CO2 isotope 1 restricted to 4262-4373 cm^-1
+Forward differences from zero compared with JAX derivatives at the same baseline
+(relative L2 error after division by the pixel errors, all 3989 pixels).
+The last fit calls search with all pixels enabled.
+HF derivative relative error at 1e-05 ppm: 7.96341e-06
+CO2 derivative relative error at 1.0 ppm: 1.4486e-07
+With all pixels
+Baseline CO + H2O + CH4: 3989 pixels, rank 10, chi2 = 24205.891
+Withheld: 0 pixels, chi2 = 0.000
+Proposed addition: HF (abundances in ppm by mass)
+Gas         q    eta        Z    ppm_loc  ppm_fit   dchi2_loc  dchi2_fit  dchi2_test
+HF    1.6e+04  0.967    61.85     0.4964   0.7257    3825.976   3758.271       0.000
+CO2   4.4e-09  0.960   -15.71     0.0000   0.0000       0.000     -0.000       0.000

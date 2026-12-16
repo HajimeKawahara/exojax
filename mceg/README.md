@@ -14,6 +14,7 @@ and its observation operator. Known uncovered families remain visible.
 | [Thermal emission](contracts/thermal_emission.yaml) | Plane-parallel pure absorption, a supplied source and boundary conditions | When `ArtEmisPure` supplies `piBarr`, internal intensity is pi-scaled and angular flux integration uses a factor of two. |
 | [Transmission](contracts/transmission.yaml) | Spherical chords, blocked area and radius normalization | `ArtTransPure.run` returns `(R_transit / R_bottom)**2`; stellar normalization for transit depth is a separate step. |
 | [Spectral observation](contracts/spectral_observation.yaml) | Gaussian response, rotation, limb darkening and RV sampling | `response.sampling` uses `wavenumber * (1 + RV/c)`, with velocities in km/s; finite grids and edge rules belong to the implementation. |
+| [Retrieval normal space](contracts/normal_space.yaml) | Local profile scores for one new amplitude at a time | The [Luhman 16B example](../examples/luh16_normal_space.py) ranks nonnegative additions and compares each refit with the HF-free baseline. |
 
 The inventory also records continuum prescriptions, atomic and molecular data
 policies, scattering/reflection closures, correlated-k methods, RCE and cloud
@@ -58,13 +59,17 @@ separation.
 
 ## Definition and implementation ownership
 
-Shared equations are maintained only in Planetlib's catalog `Equation.sympy`
+The six initial contracts use shared equations maintained in Planetlib's catalog `Equation.sympy`
 fields. Import locks fix both catalog-file bytes and native model digests.
 ExoJAX authors local choices, source mappings, Claims and Assessments in
 `templates/`. `contracts/` contains generated standalone native contracts;
 do not independently edit their copied mathematical definitions. Reading those
 contracts needs no Planetlib checkout. Rebuilding requires the fixed checkout
 selected by the dedicated workflow.
+
+The retrieval diagnostic has a standalone local contract and a
+[numerical record](evidence/normal_space/run.txt). Check its selected sources
+and results with `mceg check mceg/contracts/normal_space.yaml --assessment exojax.normal.comparison --root .`.
 
 The current build uses Planetlib
 [`20c0a3936cc6c1ad790945b936c1ef3ad74af31e`](https://github.com/HajimeKawahara/planetlib/tree/20c0a3936cc6c1ad790945b936c1ef3ad74af31e),
