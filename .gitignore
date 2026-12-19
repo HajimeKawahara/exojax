@@ -27,6 +27,3 @@ documents/_build/
 implementation_candidates/
 volatiles_codes/
 volatiles_artifacts/
-
-# Local IGRINS observations, fitting code, and results
-/IGRINS/
