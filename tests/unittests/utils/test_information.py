@@ -6,7 +6,11 @@ import numpy as np
 import pytest
 from numpy.testing import assert_allclose
 
-from exojax.utils.information import linear_gaussian_diagnostics, orthramp
+from exojax.utils.information import (
+    linear_gaussian_diagnostics,
+    orthramp,
+    orthramp_compare,
+)
 
 
 def test_correlated_linear_gaussian_posterior():
@@ -274,3 +278,60 @@ def test_orthramp_invalid_inputs(field, value):
     inputs[field] = value
     with pytest.raises(ValueError, match=field):
         orthramp(**inputs)
+
+
+def test_orthramp_compare_matches_named_refits():
+    amplitude = np.array([1.0, 2.0, 1.0])
+    rv = np.array([-1.0, 0.0, 1.0])
+    jac = np.column_stack([amplitude, rv])
+    residual = amplitude + rv
+    responses = np.column_stack([amplitude, -amplitude, rv])
+    sigma = np.array([1.0, 2.0, 1.0])
+
+    @jax.jit
+    def compare(j):
+        return orthramp_compare(
+            residual,
+            j,
+            responses,
+            sigma,
+            parameter_names=["amplitude", "rv"],
+            scenarios={"fixed": [], "absolute": ["rv"], "shape": ["rv", "amplitude"]},
+            nonnegative=True,
+        )
+
+    results = compare(jac)
+    assert results["fixed"]["rank"] == 0
+    assert results["fixed"]["absorption"].shape == (0, 3)
+    assert_allclose(results["fixed"]["delta_chi2"], [3, 0, 2])
+    assert_allclose(results["absolute"]["delta_chi2"], [3, 0, 0])
+    assert_allclose(results["shape"]["delta_chi2"], [0, 0, 0])
+    for label, columns in [("absolute", [1]), ("shape", [1, 0])]:
+        expected = orthramp(
+            residual, jac[:, columns], responses, sigma, nonnegative=True
+        )
+        for key in expected:
+            assert_allclose(results[label][key], expected[key], atol=1e-13)
+
+
+@pytest.mark.parametrize(
+    "names, scenarios",
+    [
+        (["rv"], {"test": ["rv"]}),
+        (["rv", "rv"], {"test": ["rv"]}),
+        (["rv", "width"], {}),
+        (["rv", "width"], {"test": ["missing"]}),
+        (["rv", "width"], {"test": ["rv", "rv"]}),
+        (["rv", "width"], {"test": "rv"}),
+    ],
+)
+def test_orthramp_compare_rejects_invalid_names(names, scenarios):
+    with pytest.raises(ValueError):
+        orthramp_compare(
+            [1, 2],
+            np.eye(2),
+            [[1], [1]],
+            [1, 1],
+            parameter_names=names,
+            scenarios=scenarios,
+        )
