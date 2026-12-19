@@ -12,8 +12,8 @@ revision containing that change.
 
 Prepare the adapter once, with explicit species names, neutral atom masses,
 a bulk-element isotope convention, pressure grid, and validated table domains.
-The domain limits below are illustrative smoke-test limits; they do not certify
-the thermochemistry or opacity coverage of WASP-18b retrieval priors::
+Use the following limits for the smoke test. Check thermochemistry and
+opacity coverage separately for the intended retrieval priors::
 
     import jax
     import jax.numpy as jnp
