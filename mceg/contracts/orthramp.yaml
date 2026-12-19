@@ -1,29 +1,43 @@
 schema_version: '0.6'
 model:
-  id: exojax.retrieval.normal_space
-  name: Local normal-space search for a missing absorber
-  description: Project whitened residuals and candidate derivatives off the fitted Jacobian by thin SVD. Rank single additions by profiled chi-square reduction.
+  id: exojax.retrieval.orthramp
+  name: OrthRAMP (Orthogonal Residual Analysis for Model Proposals)
+  description: Project whitened residuals and candidate responses onto the fitted model's normal space. Rank individual extensions by the predicted reduction in chi-square after a local refit.
   implementation: &implementation
     repository: https://github.com/HajimeKawahara/exojax
-    revision: 1d37b4ef6d35a324fa70161fed59ec0e3b96d261
+    revision: f6d2da3512c33d7102d1940e33bf79d059d41ca4
     entry_points:
-    - src/exojax/utils/information.py:normal_space_diagnostics
-    - examples/luh16_normal_space.py:search
+    - src/exojax/utils/information.py:orthramp
+    - examples/luh16_orthramp.py:search
 assumptions:
 - statement: Fixed Gaussian errors, a local linearization and unconstrained baseline parameters. Each candidate has an independent trial at zero amplitude.
   evidence: [exojax.normal.note]
 limitations:
 - statement: The Luhman 16B example fixes T(P), gravity, bulk composition and limb darkening. It uses diagonal errors and a weak HITRAN CO2 control. The withheld feature was selected after exploring the full data. The scores do not measure detection significance or Bayesian evidence.
-  evidence: [exojax.normal.run]
+  evidence: [exojax.normal.run, exojax.orthramp.run]
 domains:
 - kind: numerical_evaluation
   status: documented
   conditions: [CPU float64, fixed pixel errors, nonnegative candidate MMR in ppm by mass]
   description: The bundled CRIRES spectrum with 3872 fitted pixels and 117 withheld pixels at 23360-23373 Angstrom.
-  evidence: [exojax.normal.run]
+  evidence: [exojax.normal.run, exojax.orthramp.run]
 subjects:
-- id: exojax.normal.source
+- id: exojax.orthramp.source
   implementation: *implementation
+  selected_files:
+    src/exojax/utils/information.py: 2b7fc7572ce584226ccad4e4e70a2518e1abc8e2b6f2ded048e082d2f11adcaf
+    tests/unittests/utils/test_information.py: 458afa6b5e445315e36f48e0a43b7f279997998bc099f682614f141d08f70220
+    examples/luh16_orthramp.py: c873d72a65513bb030aa3959d2b9d2c08a062882eeec94e34b04af4a25759a61
+    examples/luhman16b_spectra.csv: 838006cc0d8376eae24c6e8be8efd9eccf0292d5e9a7cf87ef360a1d707d0616
+    examples/parameters.dat: 15118c0e9aeab4d9705d0d27c1b5dfbd8e41769709f2dc4d9485fe70ee1828cb
+    examples/tarr.dat: 959f21888f76aa66a4c3a8897e9e7eb437b4dd48ed969c317e5070720c8cf646
+- id: exojax.normal.source
+  implementation:
+    repository: https://github.com/HajimeKawahara/exojax
+    revision: 1d37b4ef6d35a324fa70161fed59ec0e3b96d261
+    entry_points:
+    - src/exojax/utils/information.py:normal_space_diagnostics
+    - examples/luh16_normal_space.py:search
   selected_files:
     src/exojax/utils/information.py: ec1feea4d8f7081c1afa6e405d7baa9f683fda51844bdd46546e901a01852870
     tests/unittests/utils/test_information.py: 985e184db6e80db9c5a3307f044dc422bf7e7282d5948761ab773d7752ffcbee
@@ -71,6 +85,22 @@ evidence:
     location: mceg/evidence/normal_space/run.txt
     inspection: inspected
     note: Numerical execution and summary of input hashes. The archive excludes the external data.
+- id: exojax.orthramp.run
+  kind: numerical_test
+  subject: exojax.orthramp.source
+  context: exojax.normal.luh16b
+  summary: Rerun the HF and CO2 comparison with OrthRAMP and compare all 20 saved arrays with the original execution.
+  sources: [mceg/evidence/orthramp/run.txt]
+  scope: Same Luhman 16B inputs, fixed atmosphere, error model and withheld window as the original run.
+  result: passed
+  artifacts:
+  - source: mceg/evidence/orthramp/run.txt
+    sha256: f02e0988d736f140f0794c2d743d0dea273d06b96df370f5c0218aa1024745e4
+  provenance:
+    role: primary
+    location: mceg/evidence/orthramp/run.txt
+    inspection: inspected
+    note: The record includes the old and new API names, numerical results, input hashes and the common output digest.
 assessments:
 - id: exojax.normal.comparison
   kind: evidence_support
@@ -79,7 +109,7 @@ assessments:
   claim_revision: '1'
   subject: exojax.normal.source
   context: exojax.normal.luh16b
-  method:
+  method: &refit
     id: exojax.normal.refit
     revision: '1'
     description: Compare local and nonlinear improvement on identical fitting pixels and check the sign of the withheld improvement.
@@ -88,3 +118,16 @@ assessments:
   reasons:
   - HF reduced fitting chi-square by 758.124 against a prediction of 750.706. CO2 stayed at the lower boundary to numerical accuracy.
   - HF reduced withheld chi-square by 3015.790. It still underpredicted the depth of the strongest feature.
+- id: exojax.orthramp.comparison
+  kind: evidence_support
+  origin: reviewed
+  claim: exojax.normal.ranking
+  claim_revision: '1'
+  subject: exojax.orthramp.source
+  context: exojax.normal.luh16b
+  method: *refit
+  evidence: [exojax.normal.note, exojax.orthramp.run]
+  status: supported
+  reasons:
+  - OrthRAMP predicted a chi-square reduction of 750.706 for HF and zero for CO2. Refitting reduced it by 758.124 for HF and effectively zero for CO2.
+  - HF improved the withheld chi-square by 3015.790. Both executions produced byte-identical output archives.

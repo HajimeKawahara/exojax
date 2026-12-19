@@ -3,7 +3,7 @@ scope: All packaged files under src/exojax, including coefficient and test data.
   main scientific families and selected variants; it is not an exhaustive review of every branch, callback or external
   dataset. Only inspected API/model-boundary files are classified. Other files remain visible as unreviewed, and
   uncontracted families retain explicit gaps. The linked contracts cover selected shared definitions and a local
-  retrieval diagnostic. Research examples, observation-specific priors/likelihoods and external
+  retrieval method (OrthRAMP). Research examples, observation-specific priors/likelihoods and external
   downloads are outside the scan roots. File hashes identify an inspection snapshot, not an execution or scientific
   judgment.
 source_roots:
@@ -329,9 +329,9 @@ files:
     note: API and model-boundary inspection identifies spectral.constants. Detailed scientific review remains pending;
       this hash is not validation.
   src/exojax/utils/information.py:
-    sha256: ec1feea4d8f7081c1afa6e405d7baa9f683fda51844bdd46546e901a01852870
+    sha256: 2b7fc7572ce584226ccad4e4e70a2518e1abc8e2b6f2ded048e082d2f11adcaf
     role: model
-    note: The normal-space contract covers one-at-a-time profile scores. The separate Gaussian posterior forecast is outside this review.
+    note: The OrthRAMP contract covers one-at-a-time profile scores. The separate Gaussian posterior forecast is outside this review.
   src/exojax/__init__.py:
     sha256: f8bef220648b129cd61146b0df2a0262e1ae82b0a3be3d454b4e26a41dadb303
     role: support
@@ -347,14 +347,14 @@ files:
     note: HDF5 serialization, schema checks and provenance collection for prepared PreMODIT arrays. Stores existing
       coefficient encoding, constants and evaluation conventions; does not evaluate opacity or establish scientific accuracy.
 models:
-- id: exojax.retrieval.normal_space
-  description: Local profile improvements for single new amplitudes under fixed noise and an unconstrained baseline.
+- id: exojax.retrieval.orthramp
+  description: OrthRAMP predicts local chi-square improvements for single new amplitudes under fixed noise and an unconstrained baseline.
   bindings:
   - path: src/exojax/utils/information.py
-    symbol: normal_space_diagnostics
+    symbol: orthramp
   contracts:
-  - path: mceg/contracts/normal_space.yaml
-    model_id: exojax.retrieval.normal_space
+  - path: mceg/contracts/orthramp.yaml
+    model_id: exojax.retrieval.orthramp
 - id: exojax.spectral.planck
   description: Blackbody flux per wavenumber with the actual kernel constants. The linked four-relation composition
     excludes a population closure.

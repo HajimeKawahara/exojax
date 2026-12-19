@@ -40,13 +40,13 @@ def historical_root(tmp_path_factory):
                 target = (root / source).resolve()
                 target.relative_to(root)
                 target.parent.mkdir(parents=True, exist_ok=True)
-                if source.startswith("src/"):
-                    target.write_bytes(subprocess.check_output(
-                        ["git", "show", f"{revision}:{source}"], cwd=ROOT))
-                elif source.startswith(SNAPSHOT_PREFIX) or source == "mceg/requirements.txt":
+                if source.startswith(SNAPSHOT_PREFIX) or source == "mceg/requirements.txt":
                     original = source.removeprefix(SNAPSHOT_PREFIX)
                     target.write_bytes(subprocess.check_output(
                         ["git", "show", f"{INITIAL_REVIEW_REVISION}:{original}"], cwd=ROOT))
+                elif source.startswith("src/") or source in subject.selected_files:
+                    target.write_bytes(subprocess.check_output(
+                        ["git", "show", f"{revision}:{source}"], cwd=ROOT))
                 else:
                     retained = (ROOT / source).resolve()
                     retained.relative_to(ROOT)
@@ -110,6 +110,18 @@ def test_native_definitions_local_reviews_and_selected_sources(family, historica
         assert_native_review_checks(report, assessment)
         if assessment.kind == "evidence_support" and assessment.status == "unknown":
             assert assessment.id in pending, "Unknown support needs an explicit follow-up"
+
+
+@pytest.mark.parametrize(
+    "assessment_id", ["exojax.normal.comparison", "exojax.orthramp.comparison"]
+)
+def test_orthramp_comparison_at_recorded_revision(assessment_id, historical_root):
+    path = CONTRACTS / "orthramp.yaml"
+    contract = load_contract(path)
+    assessment = next(item for item in contract.assessments if item.id == assessment_id)
+    root = historical_root(contract, assessment.subject)
+    report = check_contract(path, {}, assessment_id, root=root)
+    assert_native_review_checks(report, assessment)
 
 
 @pytest.mark.parametrize("digest", ["0" * 64, None], ids=["changed_artifact", "removed_artifacts"])

@@ -14,7 +14,7 @@ and its observation operator. Known uncovered families remain visible.
 | [Thermal emission](contracts/thermal_emission.yaml) | Plane-parallel pure absorption, a supplied source and boundary conditions | When `ArtEmisPure` supplies `piBarr`, internal intensity is pi-scaled and angular flux integration uses a factor of two. |
 | [Transmission](contracts/transmission.yaml) | Spherical chords, blocked area and radius normalization | `ArtTransPure.run` returns `(R_transit / R_bottom)**2`; stellar normalization for transit depth is a separate step. |
 | [Spectral observation](contracts/spectral_observation.yaml) | Gaussian response, rotation, limb darkening and RV sampling | `response.sampling` uses `wavenumber * (1 + RV/c)`, with velocities in km/s; finite grids and edge rules belong to the implementation. |
-| [Retrieval normal space](contracts/normal_space.yaml) | Local profile scores for one new amplitude at a time | The [Luhman 16B example](../examples/luh16_normal_space.py) ranks nonnegative additions and compares each refit with the HF-free baseline. |
+| [OrthRAMP](contracts/orthramp.yaml) | Predict the improvement from adding one component at a time | The [Luhman 16B example](../examples/luh16_orthramp.py) ranks nonnegative additions and compares each refit with the HF-free baseline. |
 
 The inventory also records continuum prescriptions, atomic and molecular data
 policies, scattering/reflection closures, correlated-k methods, RCE and cloud
@@ -67,9 +67,15 @@ do not independently edit their copied mathematical definitions. Reading those
 contracts needs no Planetlib checkout. Rebuilding requires the fixed checkout
 selected by the dedicated workflow.
 
-The retrieval diagnostic has a standalone local contract and a
-[numerical record](evidence/normal_space/run.txt). Check its selected sources
-and results with `mceg check mceg/contracts/normal_space.yaml --assessment exojax.normal.comparison --root .`.
+**OrthRAMP** (Orthogonal Residual Analysis for Model Proposals) has a standalone
+local contract. `exojax.utils.information.orthramp` scores candidate extensions
+using the residual and responses orthogonal to the fitted model's tangent space.
+The original name `normal_space_diagnostics` remains an alias.
+The [OrthRAMP run](evidence/orthramp/run.txt) and the
+[original run](evidence/normal_space/run.txt) share a claim and observing
+context. Each assessment retains its own implementation revision and evidence.
+Check the current comparison with
+`mceg check mceg/contracts/orthramp.yaml --assessment exojax.orthramp.comparison --root .`.
 
 The current build uses Planetlib
 [`20c0a3936cc6c1ad790945b936c1ef3ad74af31e`](https://github.com/HajimeKawahara/planetlib/tree/20c0a3936cc6c1ad790945b936c1ef3ad74af31e),
@@ -156,9 +162,10 @@ insufficient for this provider policy. A recorded contradiction is allowed only
 as the native `recorded_support` outcome; structural, binding, source or artifact
 failures still fail CI.
 
-Historical checks read `src/` files from each Subject's recorded Git revision
-into a temporary inspection root. Retained tests, configuration, execution
-artifacts and Git-restored source snapshots remain subject to their recorded
+Historical checks read `src/` and each Subject's selected files, including
+the OrthRAMP example and tests, from its recorded Git revision into a
+temporary inspection root. Retained tests, configuration, execution artifacts
+and Git-restored source snapshots remain subject to their recorded
 hashes. The two legacy `source_snapshot/` paths and the recorded optional
 requirements are reconstructed only in that temporary root from commit
 `b3e1dc822b4be28f9189910305ae4bb91c666349`, as
