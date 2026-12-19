@@ -1,0 +1,130 @@
+OrthRAMP | Luhman 16B | additional absorption | 2026-12-19
+
+Question
+Which candidate improves a fit that already contains HF? This is a separate
+experiment from the HF recovery in run.txt. Positive gain means chi2 before
+minus chi2 after. Scores are conditional model comparisons. The candidate
+and the diagnostic windows were chosen after examining this spectrum.
+
+Inputs and calculation
+ExoJAX f6d2da3512c33d7102d1940e33bf79d059d41ca4, Python 3.12.2
+CPU float64, JAX 0.10.0, NumPy 2.1.0, SciPy 1.17.1, hitran-api 1.2.2.3
+The pinned demo supplies observations(), preprocessing and the OrthRAMP
+function. Local research scripts computed extra opacities and refits.
+The scripts, full predictions and external databases are outside this record.
+
+Use the bundled CRIRES B spectrum, 3989 accepted pixels, 22880.009 to
+23453.222 Angstrom. Fit all four detectors together. As in the adaptation of
+https://arxiv.org/abs/2511.23018 use the local CO, H2O, CH4 and HF PreMODIT
+caches and H2-H2 and H2-He CIA files identified in run.txt. Cache loading
+allowed the version difference and checked agreement of the 4500-point
+log grid at relative tolerance 1e-12. The grid resolution warning remains
+(R = 178702 at instrumental R = 100000). Use 101 layers from 1e-4 to 100 bar.
+Keep T(P), gravity, bulk gas, limb darkening and cloud width fixed.
+Fit four gas mass fractions, cloud pressure, RV, projected rotation and
+four normalizations with diagonal pixel errors. Baseline chi2 = 20447.620384,
+RV = 25.51294 km/s, projected rotation = 25.79651 km/s, HF = 0.72567 ppm.
+The previous all-pixel trial in ../normal_space/run.txt agrees to rounding.
+
+Line sources
+HITRAN .par files and HITEMP 2010 H2O, 2019 CO, 2020 CH4 and 2024 CO2
+were sliced over 4258 to 4376 cm^-1. Scale line intensities with TIPS and
+remove terrestrial isotope fractions. The minor species export had 16580
+records of 160 characters and agreed byte for byte with a second request.
+https://hitran.org/lbl/api?iso_ids_list=39,45,46,48,52,53,54,55,59,64,70,76,79,81,82,83,103,115&numin=4258&numax=4376
+minor.par  575643018cc99a3bf0fa7a7caeb99bfe31bab0dcd3de91c183683f052502df72
+ExoMolHR 1300 K subsets used TIPS for NH3 and other available species
+and an approximate temperature power for the other partition functions.
+VALD observed VAMDC node https://vald.astro.uu.se/vamdc-obs/tap/sync
+Vacuum wavelengths between 22870 and 23465 Angstrom, IonCharge = 0.
+Symbols queried were Li Na Mg Al Si S K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn
+Rb Sr Zr Y Ba Cs P C O F Cl. Use lower energies, weighted oscillator
+strengths and Barklem and Collet partition functions for 1848 transitions.
+atoms.xml  f459a4f1e714a974da13571d5168ad0c50eb3bea890d965a89a9b22ce52420d0
+Local numerical input manifest SHA-256, including atmosphere and line arrays
+335abaa144389acb256d05d395baa3362ee2ba9fbc6a51844aa1270a343b1bee
+
+Screen and abundance checks
+Use JAX derivatives of the full transfer, rotation and sampling at zero
+additional opacity. Call orthramp(data-model, J, G, sigma, nonnegative=True).
+The 65 rows in candidates.csv include 39 molecular templates and 26 neutral
+elements. Alternative line lists, isotopologues and controls count as trials.
+Suffixes _HR and _hot indicate ExoMolHR and HITEMP variants. An _alt row
+adds another opacity for a gas already present. The screen uses five groups
+of pressure widths, FFT broadening and no pressure shifts. ExoMolHR and
+atomic lines use 0.06 cm^-1/atm at 296 K and a temperature exponent of 0.5.
+Calibrated gains also remove detector-specific continuum slope, curvature,
+wavelength offset and stretch directions. The last three columns use the
+direct NH3 fit as baseline. Blank NH3 entries mean no repeated NH3 trial.
+
+All ppm are by mass. The initial local amplitudes have no upper bound.
+An almost invisible template can give a large gain at an impossible mass.
+Use the Asplund et al. 2021 scale from exojax.utils.zsol.nsol for a rough
+comparison. Assign a reference element entirely to one carrier, ignoring
+isotope ratios, using 0.74e6 * molecular mass * (N_element/N_H) divided
+by its stoichiometric count. This is a scale check, not a composition prior.
+Capping a local amplitude at this scale gives gain * f * (2 - f), where f
+is the retained fraction of its positive optimum. No neutral atomic template
+exceeded 0.022 in the baseline local gain after applying this scale.
+The same 65-row screen was repeated from cached layers with identical scores.
+
+NH3 results
+Template                  Lines   Local gain   Refit gain    ppm   Held gain
+HITRAN grouped             1487     2809.083     2812.205   19.53    2185.564
+ExoMolHR                   2427     2679.130     2668.948   17.49    2001.386
+HITRAN individual Voigt    1487     2815.037     2823.469   19.73    2215.227
+
+The last row evaluates each line directly using its air width, temperature
+exponent and Doppler width. It checks the top candidate separately from
+the grouped screen. Air widths approximate the H2/He atmosphere.
+Final chi2 = 17624.150916, down 13.81 percent. Gains by detector in
+increasing wavelength order are 489.892, 1090.311, 427.031 and 816.236.
+Refitting only detectors 1 to 3 gives gain 1972.582 and 20.80 ppm.
+
+Held gain sums five nonlinear tests. Starting at 22880.009 Angstrom,
+assign successive 12 Angstrom bins cyclically to A through E. Use half-open
+bins at the recorded wavelength precision. Exclude 3 Angstrom guard bands
+from training. Refit both models for each mask. Score each pixel once.
+Fold                     A          B          C          D          E
+Held pixels            821        781        798        766        823
+Direct NH3 gain   -285.765    718.323   -357.793   1172.103    968.359
+
+Window checks
+The largest two baseline single-absorption peaks using the rotation and
+instrument kernel were at observed 23056.867 and 23347.222 Angstrom.
+These centers represent blends. Exclude both +/-8 Angstrom windows together
+and refit on the other 3733 pixels (NH3 = 15.835 ppm). Predict the inner
++/-5 Angstrom windows without any further abundance fit.
+Observed center      Pixels   Before chi2   After chi2       Gain
+23056.867                83       874.523      524.014    350.508
+23347.222                89      2931.542     2209.255    722.286
+Total                   172      3806.065     2733.270   1072.795
+
+In shapes.csv project both whitened prediction errors off the same local
+directions from the training-only baseline. The columns successively remove
+level and slope, the RV derivative, then quadratic curvature. The last gains
+are +67.912 and -0.233. The second feature lies near the detector edge and
+depends strongly on calibration. Projection can remove real broad features.
+Single-window rows each use a separate fit. They can overlap and should not
+be summed. The raw and projected gains at 23426.055 have opposite signs.
+
+Sensitivity and next steps
+Both NH3 lists lead with extra calibration modes and under each trial
+covariance I + 4 exp(-abs(delta wavelength)/length) within detectors in
+pixel error units, using lengths 0.25, 0.6, 1 and 2 Angstrom. Shifting only
+the NH3 opacity on a -90 to +90 km/s grid gives a peak at +1 km/s.
+Adding HITEMP CH4 alongside the existing CH4 opacity after NH3 improves the
+fit by 537.427 and the five-fold sum by 616.156. With this mixture already
+allowed in both fits, NH3 improves the fit by 2908.055 and the held sum by
+2353.966. The mixture tests line data and width sensitivity for the same gas.
+After NH3, HITRAN 13CH4 gains 39.866 in fitting but loses 101.547 in held
+prediction. HITEMP 13CH4 gives zero within rounding. The H2S gain is 3.554
+at the reference sulfur budget. Local 13CO and CO2 gains are zero.
+
+This screen covers a limited set of species, lines and atmosphere choices.
+The remaining residuals exceed the stated pixel errors. Selection on the
+same spectrum, possible telluric residuals, line data and calibration errors
+preclude interpreting these gains as detection significance or the fitted
+amplitudes as precise abundances. NH3 was previously reported in IGRINS
+spectra by Ishikawa et al. (2025), section 4.2.5.
+https://academic.oup.com/mnras/article/539/2/1088/8096645

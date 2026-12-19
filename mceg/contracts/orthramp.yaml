@@ -13,14 +13,21 @@ assumptions:
 - statement: Fixed Gaussian errors, a local linearization and unconstrained baseline parameters. Each candidate has an independent trial at zero amplitude.
   evidence: [exojax.normal.note]
 limitations:
-- statement: The Luhman 16B example fixes T(P), gravity, bulk composition and limb darkening. It uses diagonal errors and a weak HITRAN CO2 control. The withheld feature was selected after exploring the full data. The scores do not measure detection significance or Bayesian evidence.
+- statement: The HF recovery example fixes T(P), gravity, bulk composition and limb darkening. It uses diagonal errors and a weak HITRAN CO2 control. The withheld feature was selected after exploring the full data. The scores do not measure detection significance or Bayesian evidence.
   evidence: [exojax.normal.run, exojax.orthramp.run]
+- statement: The additional absorption screen uses a fixed atmosphere, approximate pressure widths and a limited set of lines. The candidates and windows were selected on this spectrum. Calibration can explain part of the improvement.
+  evidence: [exojax.orthramp.scan]
 domains:
 - kind: numerical_evaluation
   status: documented
   conditions: [CPU float64, fixed pixel errors, nonnegative candidate MMR in ppm by mass]
   description: The bundled CRIRES spectrum with 3872 fitted pixels and 117 withheld pixels at 23360-23373 Angstrom.
   evidence: [exojax.normal.run, exojax.orthramp.run]
+- kind: numerical_evaluation
+  status: documented
+  conditions: [CPU float64, fixed pixel errors, HF fitted in the baseline]
+  description: Search 3989 CRIRES pixels for additional absorption and evaluate guarded wavelength predictions.
+  evidence: [exojax.orthramp.scan]
 subjects:
 - id: exojax.orthramp.source
   implementation: *implementation
@@ -52,12 +59,23 @@ contexts:
     baseline: CO, H2O, CH4, cloud pressure, RV, projected rotation and four normalizations
     candidates: HF and CO2 separately
     rank_tolerance: 10 * max(nobs, npar) * machine epsilon
+- id: exojax.orthramp.luh16b_screen
+  scope: Luhman 16B with the same fixed atmosphere and masks, now including HF in the fit.
+  settings:
+    baseline: CO, H2O, CH4, HF, cloud pressure, RV, projected rotation and four normalizations
+    candidates: 39 molecular templates including alternative line lists and 26 neutral elements
+    validation: Five interleaved sets of 12 Angstrom bins with 3 Angstrom guards
 claims:
 - id: exojax.normal.ranking
   revision: '1'
   kind: numerical_verification
   statement: HF ranks above CO2 for both the local nonnegative score and the nonlinear refit, and improves prediction of the withheld window.
   scope: This example and input selection only.
+- id: exojax.orthramp.ammonia
+  revision: '1'
+  kind: numerical_verification
+  statement: The two NH3 templates lead the local screen and adding NH3 reduces total held-out chi-square in the five wavelength folds.
+  scope: Conditional ranking and aggregate prediction for the recorded HF-inclusive fit only.
 evidence:
 - id: exojax.normal.note
   kind: theory
@@ -101,6 +119,26 @@ evidence:
     location: mceg/evidence/orthramp/run.txt
     inspection: inspected
     note: The record includes the old and new API names, numerical results, input hashes and the common output digest.
+- id: exojax.orthramp.scan
+  kind: numerical_test
+  subject: exojax.orthramp.source
+  context: exojax.orthramp.luh16b_screen
+  summary: Rank the 65 templates with OrthRAMP, check NH3 with direct Voigt profiles and refit both models for each training mask.
+  sources: [mceg/evidence/orthramp/scan.txt, mceg/evidence/orthramp/candidates.csv, mceg/evidence/orthramp/shapes.csv]
+  scope: External opacities and local analysis scripts using the pinned OrthRAMP implementation and observations.
+  result: passed
+  artifacts:
+  - source: mceg/evidence/orthramp/scan.txt
+    sha256: 5d66082b0ce4c1da5dc46d2a5a5167d4d8f917b386d082d1713dd690745d0110
+  - source: mceg/evidence/orthramp/candidates.csv
+    sha256: 1b3a0fe4c5e122ea4b6cc84b0e2f213dd358bdd5e89b08aa007f3501c639be14
+  - source: mceg/evidence/orthramp/shapes.csv
+    sha256: 684b8923458446c9e5f921b60926352b056909238837b91f96c724e373c3532a
+  provenance:
+    role: primary
+    location: mceg/evidence/orthramp/scan.txt
+    inspection: inspected
+    note: The record includes screen scores, fit results and checks of window shapes after removing local calibration modes.
 assessments:
 - id: exojax.normal.comparison
   kind: evidence_support
@@ -131,3 +169,19 @@ assessments:
   reasons:
   - OrthRAMP predicted a chi-square reduction of 750.706 for HF and zero for CO2. Refitting reduced it by 758.124 for HF and effectively zero for CO2.
   - HF improved the withheld chi-square by 3015.790. Both executions produced byte-identical output archives.
+- id: exojax.orthramp.screen
+  kind: evidence_support
+  origin: reviewed
+  claim: exojax.orthramp.ammonia
+  claim_revision: '1'
+  subject: exojax.orthramp.source
+  context: exojax.orthramp.luh16b_screen
+  method:
+    id: exojax.orthramp.wavelength_folds
+    revision: '1'
+    description: Check the first two local scores and sum held-out improvements with each pixel evaluated once.
+  evidence: [exojax.normal.note, exojax.orthramp.scan]
+  status: supported
+  reasons:
+  - The grouped HITRAN and ExoMolHR NH3 templates ranked first and second. With individual HITRAN widths the predicted gain was 2815.037 and refitting gave 2823.469.
+  - The held-out gain was 2215.227 across five folds. Two folds worsened. The 23057 Angstrom window retained a gain after removing local calibration modes while the 23347 Angstrom window did not.

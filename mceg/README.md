@@ -77,6 +77,12 @@ context. Each assessment retains its own implementation revision and evidence.
 Check the current comparison with
 `mceg check mceg/contracts/orthramp.yaml --assessment exojax.orthramp.comparison --root .`.
 
+The [additional absorption screen](evidence/orthramp/scan.txt) fits HF in the
+baseline and compares [65 templates](evidence/orthramp/candidates.csv).
+It records how local calibration affects the [window predictions](evidence/orthramp/shapes.csv).
+Check this assessment with
+`mceg check mceg/contracts/orthramp.yaml --assessment exojax.orthramp.screen --root .`.
+
 The current build uses Planetlib
 [`20c0a3936cc6c1ad790945b936c1ef3ad74af31e`](https://github.com/HajimeKawahara/planetlib/tree/20c0a3936cc6c1ad790945b936c1ef3ad74af31e),
 including the shared definitions proposed in
