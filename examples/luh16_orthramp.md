@@ -10,13 +10,26 @@ readjust. It projects the weighted residual and each candidate response off
 the fitted model's Jacobian, then estimates the reduction in χ² for one
 addition at a time. Positive Δχ² means improvement.
 
-## Recover HF, then search for another absorber
+## Can OrthRAMP recover HF when its strongest feature is hidden?
 
 The [runnable HF example](luh16_orthramp.py) adapts the model of
 [Yama et al.](https://arxiv.org/abs/2511.23018) to the bundled
 [VLT/CRIRES spectrum](luhman16b_spectra.csv). Start with CO, H₂O and CH₄.
-Omit 23,360–23,373 Å from both ranking and fitting. HF beats the weak CO₂
-control and predicts a deeper feature in the 117 withheld pixels.
+Leave HF out of the model and exclude 23,360–23,373 Å from both ranking and
+fitting. On the remaining 3,872 pixels OrthRAMP predicts a χ² reduction of
+750.7 for HF and zero for the weak CO₂ control. A nonlinear refit with HF
+gives 758.1 and an HF abundance of 0.534 ppm by mass.
+
+![CRIRES flux and residuals before and after adding HF in a fitted region and the withheld window](../documents/figures/orthramp_luhman16b_hf.png)
+
+**Left** shows 52 of the fitting pixels near 23,249 Å. Their gain of 447.3
+is part of the full 758.1. **Right** shows all 117 withheld pixels with no
+further adjustment. The HF model predicts the dip near 23,366 Å and lowers
+χ² from 3,793.7 to 777.9, although the predicted dip is still too shallow.
+We chose this window after inspecting the spectrum, so the test measures
+recovery of a known absorber.
+
+## What does OrthRAMP propose after adding HF?
 
 The [follow-up analysis](../mceg/evidence/orthramp/scan.txt) fits HF in the
 baseline and uses all 3,989 pixels. It screens 39 molecular templates,
@@ -89,8 +102,9 @@ previously reported NH₃ in IGRINS data.
 ## Reproduce the checks
 
 From the repository root, run the following with NumPy and Matplotlib.
-It verifies both raw window gains against the [saved predictions](../mceg/evidence/orthramp/nh3_windows.csv)
-and regenerates the figure without any opacity downloads.
+It recomputes all four window gains from the saved [HF](../mceg/evidence/orthramp/hf_windows.csv)
+and [NH₃](../mceg/evidence/orthramp/nh3_windows.csv) predictions and
+regenerates both figures without any opacity downloads.
 
 ```sh
 python documents/figures/orthramp_luhman16b.py

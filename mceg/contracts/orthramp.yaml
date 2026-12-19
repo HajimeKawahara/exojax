@@ -121,17 +121,23 @@ evidence:
   subject: exojax.orthramp.source
   context: exojax.normal.luh16b
   summary: Rerun the HF and CO2 comparison with OrthRAMP and compare all 20 saved arrays with the original execution.
-  sources: [mceg/evidence/orthramp/run.txt]
+  sources: [mceg/evidence/orthramp/run.txt, mceg/evidence/orthramp/hf_windows.csv]
   scope: Same Luhman 16B inputs, fixed atmosphere, error model and withheld window as the original run.
   result: passed
   artifacts:
   - source: mceg/evidence/orthramp/run.txt
     sha256: f02e0988d736f140f0794c2d743d0dea273d06b96df370f5c0218aa1024745e4
+  - source: mceg/evidence/orthramp/hf_windows.csv
+    sha256: a553790db3499cb212df1de20c61e095f689035b4bdefd30ce957a5ecc00bae5
   provenance:
     role: primary
     location: mceg/evidence/orthramp/run.txt
     inspection: inspected
-    note: The record includes the old and new API names, numerical results, input hashes and the common output digest.
+    note: >-
+      The record includes the old and new API names, numerical results, input hashes and the common output digest.
+      From that archive, hf_windows.csv retains the normalized baseline flux (data minus residual)
+      and the HF refit prediction at 52 fitted pixels (23246-23252 Angstrom) and all 117 withheld
+      pixels (23360-23373 Angstrom). The respective chi-square reductions are 447.323 and 3015.790.
 - id: exojax.orthramp.scan
   kind: numerical_test
   subject: exojax.orthramp.source
