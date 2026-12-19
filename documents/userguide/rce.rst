@@ -19,6 +19,10 @@ Run the gray example from the repository root:
 It enables JAX x64 inside ``main`` and saves ``rce_gray.png``. No opacity
 database download is needed.
 
+The `WASP-18b study <https://github.com/HajimeKawahara/exojax-examples/tree/main/rce/wasp18b>`_
+provides a separate example with atmospheric inputs, equilibrium branch
+comparisons, recorded NUTS trajectories and model checks.
+
 State and radiation contract
 ----------------------------
 

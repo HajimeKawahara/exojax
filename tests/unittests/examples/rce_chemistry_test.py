@@ -94,7 +94,7 @@ def test_units_conservation_abundance_convention_and_layer_masses():
     np.testing.assert_allclose(state.number_density_h, state.x[:, 0] * density)
     other = adapter(temperature, 0.3, 0.5)
     assert state.metal_mass_fraction != pytest.approx(
-        other.metal_mass_fraction, rel=1e-3
+        float(other.metal_mass_fraction), rel=1e-3
     )
     assert state.diagnostics.element_relative_error.max() < 1e-8
     assert state.diagnostics.charge_relative_error.max() < 1e-8
@@ -119,12 +119,12 @@ def test_repeated_jit_no_leaks_and_derivatives_against_resolved_finite_differenc
 
     _, tangent = jax.jvp(objective, (point,), (direction,))
     gradient = jax.jit(jax.grad(objective))(point)
-    assert tangent == pytest.approx(jnp.dot(gradient, direction), rel=1e-10)
+    assert tangent == pytest.approx(float(jnp.dot(gradient, direction)), rel=1e-10)
     for step in (1e-3, 3e-4):
         plus, minus = run(point + step * direction), run(point - step * direction)
         assert np.all(plus.diagnostics.valid) and np.all(minus.diagnostics.valid)
         finite_difference = (plus.mmw.sum() - minus.mmw.sum()) / (2 * step)
-        assert tangent == pytest.approx(finite_difference, rel=1e-5, abs=1e-10)
+        assert tangent == pytest.approx(float(finite_difference), rel=1e-5, abs=1e-10)
 
 
 def test_device_rce_implicit_ad_uses_first_order_chemistry():

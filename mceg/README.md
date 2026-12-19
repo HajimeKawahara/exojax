@@ -4,7 +4,9 @@ These optional MCEG records describe ExoJAX's scientific choices, quantity
 conventions and the scope of their evidence. The [native inventory](models.yaml)
 surveys the packaged source tree, including data. Six initial contracts follow
 the main path from a local line opacity to an emission or transmission spectrum
-and its observation operator. Known uncovered families remain visible.
+and its observation operator. The RCE contract adds the thermal equilibrium
+conditions and implicit response. OrthRAMP ranks candidate additions to a
+retrieval model. Known uncovered families remain visible.
 
 | Contract | Initial scope | Important convention |
 | --- | --- | --- |
@@ -14,6 +16,7 @@ and its observation operator. Known uncovered families remain visible.
 | [Thermal emission](contracts/thermal_emission.yaml) | Plane-parallel pure absorption, a supplied source and boundary conditions | When `ArtEmisPure` supplies `piBarr`, internal intensity is pi-scaled and angular flux integration uses a factor of two. |
 | [Transmission](contracts/transmission.yaml) | Spherical chords, blocked area and radius normalization | `ArtTransPure.run` returns `(R_transit / R_bottom)**2`; stellar normalization for transit depth is a separate step. |
 | [Spectral observation](contracts/spectral_observation.yaml) | Gaussian response, rotation, limb darkening and RV sampling | `response.sampling` uses `wavenumber * (1 + RV/c)`, with velocities in km/s; finite grids and edge rules belong to the implementation. |
+| [Radiative-convective equilibrium](contracts/radiative_convective_equilibrium.yaml) | Flux balance, alternative stability criteria, fixed-mask residuals and conditional implicit derivatives | Connection i selects flux interface i+1; the top is always radiative. Entropy and temperature-gradient excesses are distinct conventions. |
 | [OrthRAMP](contracts/orthramp.yaml) | Predict the improvement from adding one component at a time | The [Luhman 16B analysis](../examples/luh16_orthramp.md) covers HF recovery, ammonia predictions and elemental limits on atomic absorption. |
 
 The inventory also records continuum prescriptions, atomic and molecular data
@@ -23,11 +26,19 @@ gap, not an absence of the numerical implementation. Priors, likelihoods and
 study-specific model choices belong to their applications. A model inventory
 does not certify that every scientific assumption has been discovered.
 
-The initial native baseline lists 65 model variants and 284 packaged files.
-Twenty-three variants link to the six partial contracts; 42 have no contract.
-Sixty-three files have an API/boundary inspection hash and 221 remain unreviewed.
-All 65 model-boundary reviews remain pending. These counts describe coverage,
-not scientific support.
+The [initial coverage report](evidence/coverage.json) links 23 of 65 variants
+to six contracts. The RCE contract adds five links covering the host and device
+solvers, both implicit derivative implementations and the likelihood adapter.
+OrthRAMP adds one retrieval model with its own contract. In total, 29 of
+66 variants have a contract and 37 have none.
+All 66 model-boundary reviews remain pending. Contract coverage alone cannot
+establish scientific support.
+
+The [RCE comparisons](evidence/rce_samples.json) cover ten synthetic
+float64 cases. The [admission tests](evidence/rce_admission.json) check how
+the likelihood adapter handles prior exclusions, numerical failures and
+invalid derivatives. Atmospheric choices and retrieval decisions belong
+in the application that supplies them.
 
 ## Separable inspection
 
@@ -47,11 +58,11 @@ The dedicated workflow checks three independent environments:
 
 Metadata-only checks live in `tests/mceg_metadata/` and run explicitly with
 `--confcutdir=tests/mceg_metadata` to exclude `tests/conftest.py`, which imports
-JAX. Provider comparisons live in `tests/model_contracts/`; the ordinary pytest
-target remains `tests/unittests`. Standard Sphinx and wheel builds do not
-generate or validate MCEG records.
+JAX. Provider comparisons live in `tests/model_contracts/`.
+The ordinary pytest target remains `tests/unittests`.
+Standard Sphinx and wheel builds do not generate or validate MCEG records.
 
-The [MCEG record-directory policy](https://github.com/HajimeKawahara/mceg/blob/d9ed9d7d2f5641707c2dcbcd51404744536f166f/docs/en/initialization.md#record-directory-layout)
+The [MCEG record-directory policy](https://github.com/HajimeKawahara/mceg/blob/10f9ef14563cec6c9497685170bde249cadb90bd/docs/en/initialization.md#record-directory-layout)
 reserves `mceg/` for declarative records, documentation and evidence data. Python
 tests, tools and source snapshots belong outside it. The optional metadata suite
 uses MCEG's native layout check; a layout PASS alone does not prove dependency
@@ -59,8 +70,9 @@ separation.
 
 ## Definition and implementation ownership
 
-The six initial contracts use shared equations maintained in Planetlib's catalog `Equation.sympy`
-fields. Import locks fix both catalog-file bytes and native model digests.
+The six initial contracts and the RCE contract use shared equations from
+Planetlib's catalog `Equation.sympy` fields. Import locks fix both
+catalog-file bytes and native model digests.
 ExoJAX authors local choices, source mappings, Claims and Assessments in
 `templates/`. `contracts/` contains generated standalone native contracts;
 do not independently edit their copied mathematical definitions. Reading those
@@ -102,6 +114,12 @@ including the shared definitions proposed in
 The five new catalog families contain 29 equations. Locks select definitions;
 they do not import the library's assessments into ExoJAX.
 
+The additional RCE lock selects Planetlib
+[`f61d13fe5d0c5430eced645e27f2424221fdbf82`](https://github.com/HajimeKawahara/planetlib/tree/f61d13fe5d0c5430eced645e27f2424221fdbf82).
+CI rebuilds that family from its own checkout and retains the other six
+locks. ExoJAX connects either the temperature-gradient or entropy criterion
+to the fixed-mask equations.
+
 The original Planck selection at Planetlib commit
 `a83b3fb255c7a383c6a8ef502328266f4dd16bff` remains identifiable in its existing
 Context and Evidence. Its historical lock is retained at
@@ -117,17 +135,16 @@ manifests identify selected files rather than an exhaustive transitive lock.
 ## Native formats and checks
 
 The contracts use MCEG schema `0.6`; the inventory independently uses
-`inventory_version: '0.1'`. The optional requirements pin MCEG
-`d9ed9d7d2f5641707c2dcbcd51404744536f166f`. At that revision, `mceg init`
-produces a schema-0.2 draft; these contracts are authored and checked
-with native `ContractV06` instead of treating that example as a schema upgrade.
-Historical Contexts and execution receipts retain their original MCEG revision.
+`inventory_version: '0.1'`. The optional requirements pin MCEG 0.2.1 at
+`10f9ef14563cec6c9497685170bde249cadb90bd`. Historical reviews keep their
+recorded revisions. The RCE checks read the source and evidence directly
+from this checkout.
 
-The native specifications define [symbolic source precedence](https://github.com/HajimeKawahara/mceg/blob/d9ed9d7d2f5641707c2dcbcd51404744536f166f/docs/en/symbolic.md),
-[model connections](https://github.com/HajimeKawahara/mceg/blob/d9ed9d7d2f5641707c2dcbcd51404744536f166f/docs/en/mathematical_models.md),
-[bindings and review pins](https://github.com/HajimeKawahara/mceg/blob/d9ed9d7d2f5641707c2dcbcd51404744536f166f/docs/en/equations.md),
-[coverage](https://github.com/HajimeKawahara/mceg/blob/d9ed9d7d2f5641707c2dcbcd51404744536f166f/docs/en/coverage.md)
-and [assessment history](https://github.com/HajimeKawahara/mceg/blob/d9ed9d7d2f5641707c2dcbcd51404744536f166f/docs/en/assessment_lifecycle.md).
+The native specifications define [symbolic source precedence](https://github.com/HajimeKawahara/mceg/blob/10f9ef14563cec6c9497685170bde249cadb90bd/docs/en/symbolic.md),
+[model connections](https://github.com/HajimeKawahara/mceg/blob/10f9ef14563cec6c9497685170bde249cadb90bd/docs/en/mathematical_models.md),
+[bindings and review pins](https://github.com/HajimeKawahara/mceg/blob/10f9ef14563cec6c9497685170bde249cadb90bd/docs/en/equations.md),
+[coverage](https://github.com/HajimeKawahara/mceg/blob/10f9ef14563cec6c9497685170bde249cadb90bd/docs/en/coverage.md)
+and [assessment history](https://github.com/HajimeKawahara/mceg/blob/10f9ef14563cec6c9497685170bde249cadb90bd/docs/en/assessment_lifecycle.md).
 MCEG supplies `load_contract`, `to_sympy`, native record serialization,
 `mathematical_model_digest`, `check_contract`, `Inventory` and `check_coverage`.
 Planetlib's existing build command supplies pinned external-definition selection.
@@ -137,6 +154,8 @@ MCEG's coverage exit code 1 includes both known gaps and new breakages. The
 local policy test compares native issue identities with a reviewed baseline;
 it does not accept every exit code 1. Changes to reviewed files, missing
 symbols, broken contracts and additional unreviewed files require attention.
+The comparison ignores the unreviewed-file entry for the editable build's
+`src/exojax/ExoJAX_version.py` only when it has the vcs-versioning header.
 The baseline comparison is local policy because MCEG does not provide it.
 Inspect inventory scope reductions and removed variants explicitly: a file
 hash cannot discover a scientific option omitted from an authored inventory.
@@ -156,6 +175,14 @@ Inspect one complete record directly:
 python -m mceg mceg/contracts/planck.yaml
 python -m mceg explain mceg/contracts/planck.yaml \
   --assessment exojax.planetlib.planck.pending
+```
+
+Verify the RCE sample assessment against the working tree. The file hashes
+can match while `source_audit` remains unknown for an incomplete source trace.
+
+```sh
+python -m mceg check mceg/contracts/radiative_convective_equilibrium.yaml \
+  --assessment exojax.radiative_convective_equilibrium.cpu_samples.reviewed --root .
 ```
 
 In a provider environment with the optional requirements installed, run the
@@ -180,12 +207,12 @@ insufficient for this provider policy. A recorded contradiction is allowed only
 as the native `recorded_support` outcome; structural, binding, source or artifact
 failures still fail CI.
 
-Historical checks read `src/` and each Subject's selected files, including
-the OrthRAMP example and tests, from its recorded Git revision into a
-temporary inspection root. Retained tests, configuration, execution artifacts
-and Git-restored source snapshots remain subject to their recorded
+For the six initial contracts and OrthRAMP, checks restore `src/` and
+each Subject's selected files from its recorded Git revision. These
+include the OrthRAMP example, tests and plotting code. Retained execution
+artifacts and Git-restored sources remain subject to their recorded
 hashes. The two legacy `source_snapshot/` paths and the recorded optional
-requirements are reconstructed only in that temporary root from commit
+requirements are reconstructed only in a temporary root from commit
 `b3e1dc822b4be28f9189910305ae4bb91c666349`, as
 documented in the [snapshot retention record](evidence/initial_review/source_snapshot/README.md).
 Their historical references, receipts and review pins are unchanged. Run these

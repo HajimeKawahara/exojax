@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - 'mceg/**'
+      - 'examples/_rce_entropy.py'
+      - 'tests/unittests/atm/test_rce_device_implicit.py'
       - 'tests/mceg_metadata/**'
       - 'tests/model_contracts/**'
       - 'tests/conftest.py'
@@ -31,6 +33,11 @@ jobs:
           repository: HajimeKawahara/planetlib
           ref: 20c0a3936cc6c1ad790945b936c1ef3ad74af31e
           path: planetlib-source
+      - uses: actions/checkout@v4
+        with:
+          repository: HajimeKawahara/planetlib
+          ref: f61d13fe5d0c5430eced645e27f2424221fdbf82
+          path: planetlib-rce-source
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -46,7 +53,11 @@ jobs:
         run: |
           for template in mceg/templates/*.yaml; do
             family=$(basename "$template" .yaml)
-            python planetlib-source/tools/planetlib.py build "$template" \
+            library=planetlib-source
+            if [ "$family" = radiative_convective_equilibrium ]; then
+              library=planetlib-rce-source
+            fi
+            python "$library/tools/planetlib.py" build "$template" \
               --lock "mceg/imports/$family.lock.json" \
               --output "$RUNNER_TEMP/$family.yaml"
             diff -u "mceg/contracts/$family.yaml" "$RUNNER_TEMP/$family.yaml"

@@ -976,7 +976,9 @@ models:
   bindings:
   - path: src/exojax/atm/rce.py
     symbol: solve_rce
-  contracts: []
+  contracts:
+  - path: mceg/contracts/radiative_convective_equilibrium.yaml
+    model_id: exojax.radiative_convective_equilibrium
 - id: exojax.rce.device
   description: Radiative-convective balance using a caller-supplied radiation model, neutral gradient and domain;
     device solver convergence does not validate these supplied physics.
@@ -984,7 +986,9 @@ models:
   bindings:
   - path: src/exojax/atm/rce_device.py
     symbol: make_device_rce_solver
-  contracts: []
+  contracts:
+  - path: mceg/contracts/radiative_convective_equilibrium.yaml
+    model_id: exojax.radiative_convective_equilibrium
 - id: exojax.rce.derivative.host
   description: Local implicit sensitivities on an accepted fixed convective active set; not a derivative across
     phase/active-set changes.
@@ -992,7 +996,9 @@ models:
   bindings:
   - path: src/exojax/atm/rce_implicit.py
     symbol: make_implicit_rce_solver
-  contracts: []
+  contracts:
+  - path: mceg/contracts/radiative_convective_equilibrium.yaml
+    model_id: exojax.radiative_convective_equilibrium
 - id: exojax.rce.derivative.device
   description: Local implicit sensitivities on an accepted fixed convective active set; not a derivative across
     phase/active-set changes.
@@ -1000,7 +1006,9 @@ models:
   bindings:
   - path: src/exojax/atm/rce_device_implicit.py
     symbol: make_device_implicit_rce_solver
-  contracts: []
+  contracts:
+  - path: mceg/contracts/radiative_convective_equilibrium.yaml
+    model_id: exojax.radiative_convective_equilibrium
 - id: exojax.rce.likelihood_adapter
   description: Numerical and derivative admission for a caller-defined RCE likelihood/prior. The statistical model
     and observational adoption remain study-owned.
@@ -1008,7 +1016,9 @@ models:
   bindings:
   - path: src/exojax/atm/rce_device_implicit.py
     symbol: make_rce_log_prob
-  contracts: []
+  contracts:
+  - path: mceg/contracts/radiative_convective_equilibrium.yaml
+    model_id: exojax.radiative_convective_equilibrium
 - id: exojax.clouds.microphysics
   description: Ackerman-Marley cloud profiles, particle radii and settling prescriptions. Internal material and
     turbulence choices are not exhaustively enumerated in this initial inventory.
