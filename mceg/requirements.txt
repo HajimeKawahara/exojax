@@ -1,3 +1,3 @@
 # Optional inspection environment; never a numerical runtime dependency.
-mceg[symbolic] @ git+https://github.com/HajimeKawahara/mceg.git@4b37f4fe76a741f7bc7d41a2c7c390b1ca431210
+mceg[symbolic] @ git+https://github.com/HajimeKawahara/mceg.git@10f9ef14563cec6c9497685170bde249cadb90bd
 pytest>=8,<10

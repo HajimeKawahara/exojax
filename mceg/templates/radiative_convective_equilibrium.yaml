@@ -86,7 +86,7 @@ contexts:
     selected_tests: tests/model_contracts/test_rce.py
     import_lock: mceg/imports/radiative_convective_equilibrium.lock.json
     planetlib_revision: f61d13fe5d0c5430eced645e27f2424221fdbf82
-    mceg_revision: 4b37f4fe76a741f7bc7d41a2c7c390b1ca431210
+    mceg_revision: 10f9ef14563cec6c9497685170bde249cadb90bd
 - id: exojax.radiative_convective_equilibrium.cpu_samples.cpu
   scope: 'Ten named synthetic CPU float64 cases in test_rce.py: asymmetric masks, balance and complementarity
     signs, two entropy normalizations, host/device JVP/VJP and branch-switch admission. These finite cases do
@@ -97,7 +97,7 @@ contexts:
     receipt: mceg/evidence/rce_samples.json
     selected_passed_cases: 10
     planetlib_revision: f61d13fe5d0c5430eced645e27f2424221fdbf82
-    mceg_revision: 4b37f4fe76a741f7bc7d41a2c7c390b1ca431210
+    mceg_revision: 10f9ef14563cec6c9497685170bde249cadb90bd
 - id: exojax.rce.admission.cpu
   scope: Synthetic device columns, scalar density callbacks and explicit failure cases under JIT and differentiation.
   settings:
@@ -148,7 +148,7 @@ evidence:
   context: exojax.radiative_convective_equilibrium.cpu_samples.cpu
   artifacts:
   - source: mceg/evidence/rce_samples.json
-    sha256: 0f2cb05865533c88607801c310e04680d22153340aa621feacbd64418e686d6e
+    sha256: c5443c9f78cd30c423461cc4cfa1cbd263d9d2cecea02235b13d138d9bbd7cec
   - source: src/exojax/atm/rce.py
     sha256: 97a1781bff330f999889da6ba4968f583460f71f261aa486168dfdac5f8765c2
   - source: src/exojax/atm/rce_device.py
@@ -164,7 +164,7 @@ evidence:
   - source: tests/conftest.py
     sha256: e282c84343d4b267ae46874b1c950bfa61c9257a60fbf7336e51a0bc5babbab5
   - source: mceg/requirements.txt
-    sha256: 52779da718aaaa8038438be82791a69c2ab394836b42b30405193e6a0a22afff
+    sha256: d11c572610a5c419e83f678a68c068e19732ca59cec370f64d2521b96d22dddc
   - source: mceg/imports/radiative_convective_equilibrium.lock.json
     sha256: f71716b16f2124046c60b54fb59f76a7c392dbfab992a52461bef9810f193c73
 - id: exojax.rce.admission.run
