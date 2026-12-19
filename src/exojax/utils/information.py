@@ -1,4 +1,4 @@
-"""Local linear-Gaussian diagnostics for differentiable spectral models."""
+"""Linear-Gaussian forecasts and OrthRAMP model proposals."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import jax.numpy as jnp
 import numpy as np
 from jax.core import Tracer
 
-__all__ = ["linear_gaussian_diagnostics", "normal_space_diagnostics"]
+__all__ = ["linear_gaussian_diagnostics", "orthramp", "normal_space_diagnostics"]
 
 
 def _check_inputs(**arrays):
@@ -119,10 +119,12 @@ def linear_gaussian_diagnostics(jacobian, noise_std, prior_std):
     }
 
 
-def normal_space_diagnostics(
-    residual, jacobian, responses, noise_std, *, nonnegative: bool = False
-):
-    """Score individual candidate amplitudes after locally refitting a model.
+def orthramp(residual, jacobian, responses, noise_std, *, nonnegative: bool = False):
+    """Predict the chi-square improvement from each proposed model extension.
+
+    OrthRAMP (Orthogonal Residual Analysis for Model Proposals) projects
+    the whitened residual and candidate responses onto the normal space
+    of the fitted model. Rank candidates by decreasing ``delta_chi2``.
 
     Each column is a separate proposed addition to the same baseline. Include
     the observation operator in both derivatives. Existing parameters are
@@ -200,3 +202,7 @@ def normal_space_diagnostics(
         "amplitude": amplitude,
         "delta_chi2": amplitude * allowed_score,
     }
+
+
+# Preserve the original public import for existing analyses.
+normal_space_diagnostics = orthramp

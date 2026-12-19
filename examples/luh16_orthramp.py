@@ -1,5 +1,5 @@
-"""Propose a missing absorber in the CRIRES spectrum of Luhman 16B
-==============================================================
+"""Use OrthRAMP to find a missing absorber in Luhman 16B
+=====================================================
 
 Start with CO, H2O and CH4 in the model of ``luh16_write_spectrum.py``
 (adapted from Yama et al., https://arxiv.org/abs/2511.23018). Exclude
@@ -11,9 +11,9 @@ this a conditional model search. The scores do not give detection significance.
 Run ``python luh16_write_spectrum.py`` in examples/ to prepare the four
 PreMODIT caches and H2-H2 and H2-He CIA files. Export CO2 isotope 1
 over 4262-4373 cm^-1 in HITRAN .par format from https://hitran.org/lbl/.
-Then run ``python luh16_normal_space.py /path/to/CO2.par``.
+Then run ``python luh16_orthramp.py /path/to/CO2.par``.
 The fitted parameters, responses and predictions go to
-``results/luh16_normal_space/search.npz``.
+``results/luh16_orthramp/search.npz``.
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ from exojax.postproc.response import ipgauss_sampling
 from exojax.postproc.spin_rotation import convolve_rigid_rotation
 from exojax.rt import ArtEmisPure
 from exojax.utils.grids import velocity_grid, wavenumber_grid
-from exojax.utils.information import normal_space_diagnostics
+from exojax.utils.information import orthramp
 from exojax.utils.instfunc import resolution_to_gaussian_std
 
 HERE = Path(__file__).resolve().parent
@@ -72,7 +72,7 @@ def search(model, initial, data, sigma, train):
     base = fit(initial, np.arange(n))
     residual = data - spectrum(base)
     jac = jacobian(base)
-    stats = normal_space_diagnostics(
+    stats = orthramp(
         residual[train], jac[train, :n], jac[train, n:], sigma[train], nonnegative=True
     )
     local = np.asarray(stats["delta_chi2"])
@@ -83,7 +83,7 @@ def search(model, initial, data, sigma, train):
         f"chi2 = {chi2[train].sum():.3f}"
     )
     print(f"Withheld: {(~train).sum()} pixels, chi2 = {chi2[~train].sum():.3f}")
-    print(f"Proposed addition: {best} (abundances in ppm by mass)")
+    print(f"OrthRAMP proposes {best} (abundances in ppm by mass)")
     print(
         "Gas         q    eta        Z    ppm_loc  ppm_fit   dchi2_loc  dchi2_fit  dchi2_test"
     )
@@ -193,7 +193,9 @@ def make_model(wave, co2_par, database, strict):
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("co2_par", type=Path)
-    parser.add_argument("--database", type=Path, default=Path.home() / "data_mol/.database")
+    parser.add_argument(
+        "--database", type=Path, default=Path.home() / "data_mol/.database"
+    )
     parser.add_argument(
         "--allow-version-mismatch",
         action="store_true",
@@ -209,7 +211,7 @@ def main():
     )
     train = (wave < 23360) | (wave > 23373)
     results = search(model, initial, data, sigma, train)
-    output = HERE.parent / "results/luh16_normal_space"
+    output = HERE.parent / "results/luh16_orthramp"
     output.mkdir(parents=True, exist_ok=True)
     np.savez(
         output / "search.npz",
