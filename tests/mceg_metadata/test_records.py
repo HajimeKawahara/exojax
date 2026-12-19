@@ -114,7 +114,8 @@ def test_native_definitions_local_reviews_and_selected_sources(family, historica
 
 @pytest.mark.parametrize(
     "assessment_id",
-    ["exojax.normal.comparison", "exojax.orthramp.comparison", "exojax.orthramp.screen"],
+    ["exojax.normal.comparison", "exojax.orthramp.comparison",
+     "exojax.orthramp.screen", "exojax.orthramp.ions"],
 )
 def test_orthramp_comparison_at_recorded_revision(assessment_id, historical_root):
     path = CONTRACTS / "orthramp.yaml"

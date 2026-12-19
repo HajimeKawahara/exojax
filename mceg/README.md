@@ -83,6 +83,10 @@ It records how local calibration affects the [window predictions](evidence/orthr
 Check this assessment with
 `mceg check mceg/contracts/orthramp.yaml --assessment exojax.orthramp.screen --root .`.
 
+The [ion screen](evidence/orthramp/ions.txt) compares [46 positive atomic ions](evidence/orthramp/ion_scores.csv)
+before and after adding ammonia, with a separate thermal ionization check.
+Run `mceg check mceg/contracts/orthramp.yaml --assessment exojax.orthramp.ions --root .`.
+
 The current build uses Planetlib
 [`20c0a3936cc6c1ad790945b936c1ef3ad74af31e`](https://github.com/HajimeKawahara/planetlib/tree/20c0a3936cc6c1ad790945b936c1ef3ad74af31e),
 including the shared definitions proposed in
