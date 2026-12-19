@@ -105,9 +105,8 @@ manifests identify selected files rather than an exhaustive transitive lock.
 The contracts use MCEG schema `0.6`; the inventory independently uses
 `inventory_version: '0.1'`. The optional requirements pin MCEG
 `4b37f4fe76a741f7bc7d41a2c7c390b1ca431210`. Historical reviews keep their
-recorded revisions. For the RCE contract, pass
-`--artifact-locations mceg/artifact-locations.yaml` to verify the original
-requirements file by both path and digest.
+recorded revisions. The RCE checks read the source and evidence directly
+from this checkout.
 
 The native specifications define [symbolic source precedence](https://github.com/HajimeKawahara/mceg/blob/4b37f4fe76a741f7bc7d41a2c7c390b1ca431210/docs/en/symbolic.md),
 [model connections](https://github.com/HajimeKawahara/mceg/blob/4b37f4fe76a741f7bc7d41a2c7c390b1ca431210/docs/en/mathematical_models.md),
@@ -146,6 +145,14 @@ python -m mceg explain mceg/contracts/planck.yaml \
   --assessment exojax.planetlib.planck.pending
 ```
 
+Verify the RCE sample assessment against the working tree. The file hashes
+can match while `source_audit` remains unknown for an incomplete source trace.
+
+```sh
+python -m mceg check mceg/contracts/radiative_convective_equilibrium.yaml \
+  --assessment exojax.radiative_convective_equilibrium.cpu_samples.reviewed --root .
+```
+
 In a provider environment with the optional requirements installed, run the
 additional numerical comparisons explicitly:
 
@@ -168,11 +175,12 @@ insufficient for this provider policy. A recorded contradiction is allowed only
 as the native `recorded_support` outcome; structural, binding, source or artifact
 failures still fail CI.
 
-Historical checks read `src/` files from each Subject's recorded Git revision
-into a temporary inspection root. Retained tests, configuration, execution
-artifacts and Git-restored source snapshots remain subject to their recorded
-hashes. The two legacy `source_snapshot/` paths and the recorded optional
-requirements are reconstructed only in that temporary root from commit
+For the six initial contracts, checks read `src/` files from each Subject's
+recorded Git revision into a temporary inspection root. Retained tests,
+configuration, execution artifacts and Git-restored source snapshots remain
+subject to their recorded hashes. The two legacy `source_snapshot/` paths
+and the recorded optional requirements are reconstructed only in that
+temporary root from commit
 `b3e1dc822b4be28f9189910305ae4bb91c666349`, as
 documented in the [snapshot retention record](evidence/initial_review/source_snapshot/README.md).
 Their historical references, receipts and review pins are unchanged. Run these
