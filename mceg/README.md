@@ -14,7 +14,7 @@ and its observation operator. Known uncovered families remain visible.
 | [Thermal emission](contracts/thermal_emission.yaml) | Plane-parallel pure absorption, a supplied source and boundary conditions | When `ArtEmisPure` supplies `piBarr`, internal intensity is pi-scaled and angular flux integration uses a factor of two. |
 | [Transmission](contracts/transmission.yaml) | Spherical chords, blocked area and radius normalization | `ArtTransPure.run` returns `(R_transit / R_bottom)**2`; stellar normalization for transit depth is a separate step. |
 | [Spectral observation](contracts/spectral_observation.yaml) | Gaussian response, rotation, limb darkening and RV sampling | `response.sampling` uses `wavenumber * (1 + RV/c)`, with velocities in km/s; finite grids and edge rules belong to the implementation. |
-| [OrthRAMP](contracts/orthramp.yaml) | Predict the improvement from adding one component at a time | The [Luhman 16B example](../examples/luh16_orthramp.py) ranks nonnegative additions and compares each refit with the HF-free baseline. |
+| [OrthRAMP](contracts/orthramp.yaml) | Predict the improvement from adding one component at a time | The [Luhman 16B analysis](../examples/luh16_orthramp.md) covers HF recovery, ammonia predictions and elemental limits on atomic absorption. |
 
 The inventory also records continuum prescriptions, atomic and molecular data
 policies, scattering/reflection closures, correlated-k methods, RCE and cloud
