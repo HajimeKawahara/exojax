@@ -124,7 +124,7 @@ evidence:
   subject: exojax.orthramp.source
   context: exojax.orthramp.luh16b_screen
   summary: Rank the 65 templates with OrthRAMP, check NH3 with direct Voigt profiles and refit both models for each training mask.
-  sources: [mceg/evidence/orthramp/scan.txt, mceg/evidence/orthramp/candidates.csv, mceg/evidence/orthramp/shapes.csv]
+  sources: [mceg/evidence/orthramp/scan.txt, mceg/evidence/orthramp/candidates.csv, mceg/evidence/orthramp/shapes.csv, mceg/evidence/orthramp/metal_matches.csv]
   scope: External opacities and local analysis scripts using the pinned OrthRAMP implementation and observations.
   result: passed
   artifacts:
@@ -134,11 +134,20 @@ evidence:
     sha256: 1b3a0fe4c5e122ea4b6cc84b0e2f213dd358bdd5e89b08aa007f3501c639be14
   - source: mceg/evidence/orthramp/shapes.csv
     sha256: 684b8923458446c9e5f921b60926352b056909238837b91f96c724e373c3532a
+  - source: mceg/evidence/orthramp/metal_matches.csv
+    sha256: 751d932d67eeef182f018fc6f63cc9003ff94fd33f1342ab8f37560ea2522885
   provenance:
     role: primary
     location: mceg/evidence/orthramp/scan.txt
     inspection: inspected
-    note: The record includes screen scores, fit results and checks of window shapes after removing local calibration modes.
+    note: >-
+      The record includes screen scores, fit results and checks of window shapes.
+      The metal table lists the nearest neutral metal transition within 2.1 Angstrom
+      after shifting VALD wavelengths by the fitted RV of 25.51294 km/s.
+      The 1300 K Boltzmann factors illustrate excitation only. The screen uses
+      the full temperature profile. With the solar reference cap from scan.txt,
+      the largest local atomic gains are 0.0211 for Y I before adding NH3 and
+      0.0000212 for Rb I afterwards.
 assessments:
 - id: exojax.normal.comparison
   kind: evidence_support
