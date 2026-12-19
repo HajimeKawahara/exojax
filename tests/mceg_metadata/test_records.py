@@ -1,5 +1,6 @@
 """Native record checks; this module never imports the numerical provider."""
 
+from hashlib import sha256
 from importlib.metadata import distribution
 import json
 from pathlib import Path
@@ -16,7 +17,7 @@ from mceg.validator import read_document
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACTS = ROOT / "mceg/contracts"
 FAMILIES = ("planck", "lte_line_opacity", "atmospheric_columns", "thermal_emission",
-            "transmission", "spectral_observation")
+            "transmission", "spectral_observation", "radiative_convective_equilibrium")
 SNAPSHOT_PREFIX = "mceg/evidence/initial_review/source_snapshot/"
 INITIAL_REVIEW_REVISION = "b3e1dc822b4be28f9189910305ae4bb91c666349"
 
@@ -105,11 +106,25 @@ def test_native_definitions_local_reviews_and_selected_sources(family, historica
             assert record.id.startswith("exojax."), (collection, record.id)
     pending = {item.target for item in contract.follow_ups if item.target_kind == "assessment"}
     for assessment in contract.assessments:
-        root = historical_root(contract, assessment.subject)
+        # Only the older families use source snapshots from before the layout change.
+        root = (ROOT if family == "radiative_convective_equilibrium"
+                else historical_root(contract, assessment.subject))
         report = check_contract(path, {}, assessment.id, root=root)
         assert_native_review_checks(report, assessment)
         if assessment.kind == "evidence_support" and assessment.status == "unknown":
             assert assessment.id in pending, "Unknown support needs an explicit follow-up"
+
+
+@pytest.mark.parametrize("name, count", [("rce_samples", 10), ("rce_admission", 54)])
+def test_rce_execution_records(name, count):
+    report = json.loads((ROOT / f"mceg/evidence/{name}.json").read_text())
+    assert not report["failed"] and not report["skipped"]
+    assert len(set(report["passed"])) == len(report["passed"]) == count
+    for source, digest in report["archive"].items():
+        assert sha256((ROOT / source).read_bytes()).hexdigest() == digest
+    if name == "rce_admission":
+        assert "test_numerical_nonconvergence_is_not_prior_exclusion" in report["passed"]
+        assert "test_mixed_lax_map_guards_priors_domains_sensitivity_and_likelihood" in report["passed"]
 
 
 @pytest.mark.parametrize("digest", ["0" * 64, None], ids=["changed_artifact", "removed_artifacts"])

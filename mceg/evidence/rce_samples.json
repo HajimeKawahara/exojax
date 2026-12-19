@@ -1,0 +1,39 @@
+{
+  "archive": {
+    "examples/_rce_entropy.py": "7a2de199430d9098193eaadef8b63080c3b0db0224790c88321eedaf54897dbb",
+    "mceg/imports/radiative_convective_equilibrium.lock.json": "f71716b16f2124046c60b54fb59f76a7c392dbfab992a52461bef9810f193c73",
+    "mceg/requirements.txt": "52779da718aaaa8038438be82791a69c2ab394836b42b30405193e6a0a22afff",
+    "src/exojax/atm/rce.py": "97a1781bff330f999889da6ba4968f583460f71f261aa486168dfdac5f8765c2",
+    "src/exojax/atm/rce_device.py": "e4cbb3f9f2f4ebd8fe3422ded8ad80a4f99ae32b84b618f0058498b62287c29f",
+    "src/exojax/atm/rce_device_implicit.py": "37e2c3be19cae54005bcb7e93188cdbeda61666115dae8afae1397adfc2a1fdd",
+    "src/exojax/atm/rce_implicit.py": "49079de3f7c1607e066917089176235ea74228c759f462f73e0c557a0e94fc5c",
+    "tests/conftest.py": "e282c84343d4b267ae46874b1c950bfa61c9257a60fbf7336e51a0bc5babbab5",
+    "tests/model_contracts/test_rce.py": "3af9c364c6b3cf17b9cdd1e8d974e17a5c9cf707572757f52213c82420e63132"
+  },
+  "command": "JAX_PLATFORMS=cpu JAX_ENABLE_X64=1 PYTHONPATH=src python -m pytest -q tests/model_contracts/test_rce.py",
+  "date": "2026-12-19",
+  "failed": [],
+  "mceg_revision": "4b37f4fe76a741f7bc7d41a2c7c390b1ca431210",
+  "passed": [
+    "test_gradient_and_asymmetric_fixed_mask_residuals[mask0]",
+    "test_gradient_and_asymmetric_fixed_mask_residuals[mask1]",
+    "test_gradient_and_asymmetric_fixed_mask_residuals[mask2]",
+    "test_shared_complementarity_accepts_only_the_admissible_exact_branches",
+    "test_host_and_device_mixed_equilibrium_preserve_flux_and_signs",
+    "test_actual_entropy_adapter_uses_mass_specific_scale_and_bottom_connection[1000.0]",
+    "test_actual_entropy_adapter_uses_mass_specific_scale_and_bottom_connection[13000.0]",
+    "test_strict_branch_implicit_jvp_vjp_and_shared_tangent_equation[host]",
+    "test_strict_branch_implicit_jvp_vjp_and_shared_tangent_equation[device]",
+    "test_primal_convergence_at_a_switch_does_not_certify_a_derivative"
+  ],
+  "skipped": [],
+  "versions": {
+    "jax": "0.6.2",
+    "jaxlib": "0.6.2",
+    "numpy": "1.26.0",
+    "pytest": "9.2.0",
+    "python": "3.11.10",
+    "scipy": "1.14.1",
+    "sympy": "1.14.0"
+  }
+}

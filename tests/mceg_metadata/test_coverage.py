@@ -46,7 +46,7 @@ def test_current_inventory_retains_known_gaps_without_new_breakage():
     report = check_coverage(ROOT, inventory)
     baseline = json.loads(BASELINE.read_text())
     check_review_policy(report, baseline)
-    assert report["summary"]["discovered_contracts"] == 6
+    assert report["summary"]["discovered_contracts"] == 7
     assert report["summary"]["uncontracted_models"] > 0
     assert report["summary"]["files_needing_review"] > 0
 

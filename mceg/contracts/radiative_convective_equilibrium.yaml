@@ -1,0 +1,2416 @@
+schema_version: '0.6'
+model:
+  id: exojax.radiative_convective_equilibrium
+  name: Radiative-convective equilibrium conventions and local derivatives
+  description: Provider-owned correspondence, scope and unresolved scientific questions
+    for shared RCE definitions.
+  implementation:
+    repository: https://github.com/HajimeKawahara/exojax
+    revision: b3e1dc822b4be28f9189910305ae4bb91c666349
+    entry_points:
+    - src/exojax/atm/rce.py:rce_residual
+    - src/exojax/atm/rce.py:solve_rce
+    - src/exojax/atm/rce_device.py:_scaled_residual
+    - src/exojax/atm/rce_device.py:make_gradient_evaluator
+    - src/exojax/atm/rce_device.py:make_device_rce_solver
+    - src/exojax/atm/rce_implicit.py:make_implicit_rce_solver
+    - src/exojax/atm/rce_device_implicit.py:make_device_implicit_rce_solver
+    - examples/_rce_entropy.py:make_entropy_evaluator
+assumptions:
+- statement: A fixed pressure grid has N layer centers followed by one bottom temperature;
+    N+1 upward net radiative interface fluxes include subtraction of any downward
+    direct beam. Connection i joins temperature nodes i and i+1 and selects interface
+    i+1; the top equation always imposes radiative flux balance, with zero top convective
+    flux. The host formulation uses logarithmic temperature gradient minus a supplied
+    neutral gradient. The device formulation accepts a dimensionless stability excess,
+    positive when unstable. The optional example entropy adapter uses differences
+    of mass-specific entropy in J kg^-1 K^-1 divided by a fixed positive reference
+    and log pressure ratio. These stability variants have distinct meanings and are
+    not interchangeable by identity.
+  evidence:
+  - exojax.radiative_convective_equilibrium.source
+domains:
+- kind: scientific_applicability
+  status: unknown
+  description: Radiation, temperature-dependent opacity and composition, thermodynamic
+    closure, temperature-domain guards, boundary radiation and any local smoothness
+    predicate are supplied by the caller. CKD comonotonicity, OS sampling, interpolation
+    accuracy, pressure-grid convergence, physical applicability and existence or uniqueness
+    of equilibria remain outside this core correspondence.
+  conditions: []
+  evidence:
+  - exojax.radiative_convective_equilibrium.source
+claims:
+- id: exojax.radiative_convective_equilibrium.source_correspondence
+  revision: '1'
+  statement: The selected host and device implementations respect the declared flux,
+    stability, topology and residual conventions.
+  kind: numerical_verification
+  scope: A fixed pressure grid has N layer centers followed by one bottom temperature;
+    N+1 upward net radiative interface fluxes include subtraction of any downward
+    direct beam. Connection i joins temperature nodes i and i+1 and selects interface
+    i+1; the top equation always imposes radiative flux balance, with zero top convective
+    flux. The host formulation uses logarithmic temperature gradient minus a supplied
+    neutral gradient. The device formulation accepts a dimensionless stability excess,
+    positive when unstable. The optional example entropy adapter uses differences
+    of mass-specific entropy in J kg^-1 K^-1 divided by a fixed positive reference
+    and log pressure ratio. These stability variants have distinct meanings and are
+    not interchangeable by identity.
+  equations:
+  - id: planetlib.atmosphere.rce.fixed_mask_residual
+    revision: '1'
+  - id: planetlib.atmosphere.rce.top_residual
+    revision: '1'
+  - id: planetlib.atmosphere.rce.gradient_excess
+    revision: '1'
+  - id: planetlib.atmosphere.rce.convective_flux_recovery
+    revision: '1'
+  - id: planetlib.atmosphere.rce.entropy_excess
+    revision: '1'
+  - id: planetlib.atmosphere.rce.implicit_tangent
+    revision: '1'
+  mathematical_models:
+  - id: exojax.rce.log_gradient
+    revision: '1'
+  - id: exojax.rce.entropy_stability
+    revision: '1'
+  - id: planetlib.atmosphere.rce.implicit_sensitivity
+    revision: '1'
+- id: exojax.radiative_convective_equilibrium.numerical_domain
+  revision: '1'
+  statement: The numerical solvers reach admitted RCE states throughout a specified
+    convergence domain.
+  kind: numerical_verification
+  scope: No all-initializer, all-resolution or all-parameter convergence domain is
+    established. A failed solve returns a diagnostic state rather than an equilibrium
+    certificate.
+  equations:
+  - id: planetlib.atmosphere.rce.fixed_mask_residual
+    revision: '1'
+  - id: planetlib.atmosphere.rce.top_residual
+    revision: '1'
+  - id: planetlib.atmosphere.rce.gradient_excess
+    revision: '1'
+  - id: planetlib.atmosphere.rce.convective_flux_recovery
+    revision: '1'
+  - id: planetlib.atmosphere.rce.entropy_excess
+    revision: '1'
+  - id: planetlib.atmosphere.rce.implicit_tangent
+    revision: '1'
+  mathematical_models:
+  - id: exojax.rce.log_gradient
+    revision: '1'
+  - id: exojax.rce.entropy_stability
+    revision: '1'
+  - id: planetlib.atmosphere.rce.implicit_sensitivity
+    revision: '1'
+- id: exojax.radiative_convective_equilibrium.derivative_domain
+  revision: '1'
+  statement: First-order implicit sensitivities represent the selected smooth, nonsingular,
+    fixed-branch RCE equations.
+  kind: numerical_verification
+  scope: Require converged and valid primal state, strict convective inequalities,
+    locally smooth supplied physics and finite nonsingular Jacobians. Device AD additionally
+    checks the linear-system residual. An absent local_smoothness predicate assumes
+    smoothness rather than proving it. The zero invalid-derivative policy is an artificial
+    rejection tangent, not a physical sensitivity. No claim covers active-set changes,
+    opacity interpolation knots, multiple equilibria or higher derivatives.
+  equations:
+  - id: planetlib.atmosphere.rce.fixed_mask_residual
+    revision: '1'
+  - id: planetlib.atmosphere.rce.top_residual
+    revision: '1'
+  - id: planetlib.atmosphere.rce.gradient_excess
+    revision: '1'
+  - id: planetlib.atmosphere.rce.convective_flux_recovery
+    revision: '1'
+  - id: planetlib.atmosphere.rce.entropy_excess
+    revision: '1'
+  - id: planetlib.atmosphere.rce.implicit_tangent
+    revision: '1'
+  mathematical_models:
+  - id: exojax.rce.log_gradient
+    revision: '1'
+  - id: exojax.rce.entropy_stability
+    revision: '1'
+  - id: planetlib.atmosphere.rce.implicit_sensitivity
+    revision: '1'
+- id: exojax.radiative_convective_equilibrium.physical_applicability
+  revision: '1'
+  statement: The supplied atmospheric physics is adequate for a specified physical
+    application.
+  kind: physical_validation
+  scope: Radiation, temperature-dependent opacity and composition, thermodynamic closure,
+    temperature-domain guards, boundary radiation and any local smoothness predicate
+    are supplied by the caller. CKD comonotonicity, OS sampling, interpolation accuracy,
+    pressure-grid convergence, physical applicability and existence or uniqueness
+    of equilibria remain outside this core correspondence.
+  equations:
+  - id: planetlib.atmosphere.rce.fixed_mask_residual
+    revision: '1'
+  - id: planetlib.atmosphere.rce.top_residual
+    revision: '1'
+  - id: planetlib.atmosphere.rce.gradient_excess
+    revision: '1'
+  - id: planetlib.atmosphere.rce.convective_flux_recovery
+    revision: '1'
+  - id: planetlib.atmosphere.rce.entropy_excess
+    revision: '1'
+  - id: planetlib.atmosphere.rce.implicit_tangent
+    revision: '1'
+  mathematical_models:
+  - id: exojax.rce.log_gradient
+    revision: '1'
+  - id: exojax.rce.entropy_stability
+    revision: '1'
+  - id: planetlib.atmosphere.rce.implicit_sensitivity
+    revision: '1'
+- id: exojax.radiative_convective_equilibrium.cpu_samples
+  revision: '1'
+  statement: The explicitly selected finite provider comparisons pass with the recorded
+    quantities, precision and tolerances.
+  kind: numerical_verification
+  scope: 'Ten named synthetic CPU float64 cases in test_rce.py: asymmetric masks,
+    balance and complementarity signs, two entropy normalizations, host/device JVP/VJP
+    and branch-switch admission. These finite cases do not establish all-input equivalence,
+    general smoothness, opacity accuracy or atmospheric applicability.'
+  equations:
+  - id: planetlib.atmosphere.rce.complementarity
+    revision: '1'
+  - id: planetlib.atmosphere.rce.flux_balance
+    revision: '1'
+  - id: planetlib.atmosphere.rce.net_radiative_flux
+    revision: '1'
+  - id: planetlib.atmosphere.rce.top_convection
+    revision: '1'
+  - id: planetlib.atmosphere.rce.gradient_excess
+    revision: '1'
+  - id: planetlib.atmosphere.rce.entropy_excess
+    revision: '1'
+  - id: planetlib.atmosphere.rce.convective_flux_recovery
+    revision: '1'
+  - id: planetlib.atmosphere.rce.fixed_mask_residual
+    revision: '1'
+  - id: planetlib.atmosphere.rce.top_residual
+    revision: '1'
+  - id: planetlib.atmosphere.rce.implicit_tangent
+    revision: '1'
+  mathematical_models:
+  - id: exojax.rce.log_gradient
+    revision: '1'
+  - id: exojax.rce.entropy_stability
+    revision: '1'
+  - id: planetlib.atmosphere.rce.balance
+    revision: '1'
+  - id: planetlib.atmosphere.rce.log_gradient
+    revision: '1'
+  - id: planetlib.atmosphere.rce.entropy
+    revision: '1'
+  - id: planetlib.atmosphere.rce.fixed_mask
+    revision: '1'
+  - id: planetlib.atmosphere.rce.implicit_sensitivity
+    revision: '1'
+- id: exojax.rce.admission.cases
+  revision: '1'
+  statement: The guarded scalar density distinguishes solver and sensitivity failures
+    from caller exclusions and nonfinite density values. Rejections return negative
+    infinity and zero gradients in the tested cases.
+  kind: numerical_verification
+  scope: The selected CPU calls to make_rce_log_prob with invalid_derivative set to
+    zero.
+  equations: []
+evidence:
+- id: exojax.radiative_convective_equilibrium.source
+  kind: implementation
+  summary: Pinned provider source identifies the current conventions; it is not an
+    execution or a primary-source physical review.
+  sources:
+  - https://github.com/HajimeKawahara/exojax/blob/b3e1dc822b4be28f9189910305ae4bb91c666349/src/exojax/atm/rce.py
+  - https://github.com/HajimeKawahara/exojax/blob/b3e1dc822b4be28f9189910305ae4bb91c666349/src/exojax/atm/rce_device.py
+  - https://github.com/HajimeKawahara/exojax/blob/b3e1dc822b4be28f9189910305ae4bb91c666349/src/exojax/atm/rce_implicit.py
+  - https://github.com/HajimeKawahara/exojax/blob/b3e1dc822b4be28f9189910305ae4bb91c666349/src/exojax/atm/rce_device_implicit.py
+  - https://github.com/HajimeKawahara/exojax/blob/b3e1dc822b4be28f9189910305ae4bb91c666349/examples/_rce_entropy.py
+  scope: A fixed pressure grid has N layer centers followed by one bottom temperature;
+    N+1 upward net radiative interface fluxes include subtraction of any downward
+    direct beam. Connection i joins temperature nodes i and i+1 and selects interface
+    i+1; the top equation always imposes radiative flux balance, with zero top convective
+    flux. The host formulation uses logarithmic temperature gradient minus a supplied
+    neutral gradient. The device formulation accepts a dimensionless stability excess,
+    positive when unstable. The optional example entropy adapter uses differences
+    of mass-specific entropy in J kg^-1 K^-1 divided by a fixed positive reference
+    and log pressure ratio. These stability variants have distinct meanings and are
+    not interchangeable by identity.
+  result: null
+  provenance: null
+  subject: exojax.radiative_convective_equilibrium.source
+  context: exojax.radiative_convective_equilibrium.scope
+  artifacts: []
+- id: exojax.radiative_convective_equilibrium.cpu_samples.execution
+  kind: numerical_test
+  summary: The ten selected provider comparisons passed on CPU in float64.
+  sources:
+  - mceg/evidence/rce_samples.json
+  - tests/model_contracts/test_rce.py::test_gradient_and_asymmetric_fixed_mask_residuals[mask0]
+  - tests/model_contracts/test_rce.py::test_gradient_and_asymmetric_fixed_mask_residuals[mask1]
+  - tests/model_contracts/test_rce.py::test_gradient_and_asymmetric_fixed_mask_residuals[mask2]
+  - tests/model_contracts/test_rce.py::test_shared_complementarity_accepts_only_the_admissible_exact_branches
+  - tests/model_contracts/test_rce.py::test_host_and_device_mixed_equilibrium_preserve_flux_and_signs
+  - tests/model_contracts/test_rce.py::test_actual_entropy_adapter_uses_mass_specific_scale_and_bottom_connection[1000.0]
+  - tests/model_contracts/test_rce.py::test_actual_entropy_adapter_uses_mass_specific_scale_and_bottom_connection[13000.0]
+  - tests/model_contracts/test_rce.py::test_strict_branch_implicit_jvp_vjp_and_shared_tangent_equation[host]
+  - tests/model_contracts/test_rce.py::test_strict_branch_implicit_jvp_vjp_and_shared_tangent_equation[device]
+  - tests/model_contracts/test_rce.py::test_primal_convergence_at_a_switch_does_not_certify_a_derivative
+  scope: 'Ten named synthetic CPU float64 cases in test_rce.py: asymmetric masks,
+    balance and complementarity signs, two entropy normalizations, host/device JVP/VJP
+    and branch-switch admission. These finite cases do not establish all-input equivalence,
+    general smoothness, opacity accuracy or atmospheric applicability.'
+  result: passed
+  provenance: null
+  subject: exojax.radiative_convective_equilibrium.source
+  context: exojax.radiative_convective_equilibrium.cpu_samples.cpu
+  artifacts:
+  - source: mceg/evidence/rce_samples.json
+    sha256: 0f2cb05865533c88607801c310e04680d22153340aa621feacbd64418e686d6e
+  - source: src/exojax/atm/rce.py
+    sha256: 97a1781bff330f999889da6ba4968f583460f71f261aa486168dfdac5f8765c2
+  - source: src/exojax/atm/rce_device.py
+    sha256: e4cbb3f9f2f4ebd8fe3422ded8ad80a4f99ae32b84b618f0058498b62287c29f
+  - source: src/exojax/atm/rce_implicit.py
+    sha256: 49079de3f7c1607e066917089176235ea74228c759f462f73e0c557a0e94fc5c
+  - source: src/exojax/atm/rce_device_implicit.py
+    sha256: 37e2c3be19cae54005bcb7e93188cdbeda61666115dae8afae1397adfc2a1fdd
+  - source: examples/_rce_entropy.py
+    sha256: 7a2de199430d9098193eaadef8b63080c3b0db0224790c88321eedaf54897dbb
+  - source: tests/model_contracts/test_rce.py
+    sha256: 3af9c364c6b3cf17b9cdd1e8d974e17a5c9cf707572757f52213c82420e63132
+  - source: tests/conftest.py
+    sha256: e282c84343d4b267ae46874b1c950bfa61c9257a60fbf7336e51a0bc5babbab5
+  - source: mceg/requirements.txt
+    sha256: 52779da718aaaa8038438be82791a69c2ab394836b42b30405193e6a0a22afff
+  - source: mceg/imports/radiative_convective_equilibrium.lock.json
+    sha256: f71716b16f2124046c60b54fb59f76a7c392dbfab992a52461bef9810f193c73
+- id: exojax.rce.admission.run
+  kind: numerical_test
+  summary: All 54 tests passed. The mixed map distinguishes both domain guards, primal
+    failure and invalid sensitivity. Nonfinite callback values have a separate status.
+  sources:
+  - mceg/evidence/rce_admission.json
+  - tests/unittests/atm/test_rce_device_implicit.py::test_mixed_lax_map_guards_priors_domains_sensitivity_and_likelihood
+  - tests/unittests/atm/test_rce_device_implicit.py::test_numerical_nonconvergence_is_not_prior_exclusion
+  - tests/unittests/atm/test_rce_device_implicit.py::test_nonfinite_log_density_rejects_before_differentiating
+  scope: The admission cases within the 54 device implicit solver checks.
+  result: passed
+  provenance:
+    role: primary
+    location: Named CPU cases and corresponding assertions in the selected test file.
+    inspection: inspected
+    note: Inspected the guard ordering, skipped callbacks, values, derivatives and
+      returned status codes.
+    derived_from: []
+  subject: exojax.rce.admission
+  context: exojax.rce.admission.cpu
+  artifacts:
+  - source: mceg/evidence/rce_admission.json
+    sha256: 41d69e901d800e2ffff4c5595eb0029e7d523eedf8df713e7e90ded74e9f1e6a
+  reviews:
+  - scope: Device admission semantics for the specified cases
+    method: Executed the pinned test file and checked the status and gradient assertions
+      against make_rce_log_prob.
+    individual: null
+    actor: ai
+    actor_name: Codex
+    human_verification: none
+    human_scope: null
+    outcome: null
+    source: null
+- id: planetlib.atmosphere.rce.source
+  kind: implementation
+  summary: Pinned ExoJAX balance, stability and fixed-branch derivative conventions
+    inspected for extraction.
+  sources:
+  - https://github.com/HajimeKawahara/exojax/blob/b3e1dc822b4be28f9189910305ae4bb91c666349/src/exojax/atm/rce.py
+  - https://github.com/HajimeKawahara/exojax/blob/b3e1dc822b4be28f9189910305ae4bb91c666349/src/exojax/atm/rce_device.py
+  - https://github.com/HajimeKawahara/exojax/blob/b3e1dc822b4be28f9189910305ae4bb91c666349/src/exojax/atm/rce_device_implicit.py
+  - https://github.com/HajimeKawahara/exojax/blob/b3e1dc822b4be28f9189910305ae4bb91c666349/examples/_rce_entropy.py
+  - https://github.com/HajimeKawahara/exojax/blob/b3e1dc822b4be28f9189910305ae4bb91c666349/examples/_rce_broadband.py
+  scope: Only the declared reusable partial model is extracted. The provider implementation,
+    study configurations and historical numerical outcomes remain upstream.
+  result: null
+  provenance:
+    role: implementation
+    location: The functions in the immutable source URLs.
+    inspection: partial
+    note: Source inspection establishes the intended conventions; no provider or literature
+      assessment is inherited.
+    derived_from: []
+  subject: null
+  context: null
+  artifacts: []
+limitations:
+- statement: Radiation, temperature-dependent opacity and composition, thermodynamic
+    closure, temperature-domain guards, boundary radiation and any local smoothness
+    predicate are supplied by the caller. CKD comonotonicity, OS sampling, interpolation
+    accuracy, pressure-grid convergence, physical applicability and existence or uniqueness
+    of equilibria remain outside this core correspondence.
+  evidence:
+  - exojax.radiative_convective_equilibrium.source
+- statement: Location bindings do not establish array semantics, callback completeness,
+    differentiability or mathematical equivalence.
+  evidence:
+  - exojax.radiative_convective_equilibrium.source
+subjects:
+- id: exojax.radiative_convective_equilibrium.source
+  implementation:
+    repository: https://github.com/HajimeKawahara/exojax
+    revision: b3e1dc822b4be28f9189910305ae4bb91c666349
+    entry_points:
+    - src/exojax/atm/rce.py:rce_residual
+    - src/exojax/atm/rce.py:solve_rce
+    - src/exojax/atm/rce_device.py:_scaled_residual
+    - src/exojax/atm/rce_device.py:make_gradient_evaluator
+    - src/exojax/atm/rce_device.py:make_device_rce_solver
+    - src/exojax/atm/rce_implicit.py:make_implicit_rce_solver
+    - src/exojax/atm/rce_device_implicit.py:make_device_implicit_rce_solver
+    - examples/_rce_entropy.py:make_entropy_evaluator
+  selected_files:
+    src/exojax/atm/rce.py: 97a1781bff330f999889da6ba4968f583460f71f261aa486168dfdac5f8765c2
+    src/exojax/atm/rce_device.py: e4cbb3f9f2f4ebd8fe3422ded8ad80a4f99ae32b84b618f0058498b62287c29f
+    src/exojax/atm/rce_implicit.py: 49079de3f7c1607e066917089176235ea74228c759f462f73e0c557a0e94fc5c
+    src/exojax/atm/rce_device_implicit.py: 37e2c3be19cae54005bcb7e93188cdbeda61666115dae8afae1397adfc2a1fdd
+    examples/_rce_entropy.py: 7a2de199430d9098193eaadef8b63080c3b0db0224790c88321eedaf54897dbb
+- id: exojax.rce.admission
+  implementation:
+    repository: https://github.com/HajimeKawahara/exojax
+    revision: b3e1dc822b4be28f9189910305ae4bb91c666349
+    entry_points:
+    - src/exojax/atm/rce_device_implicit.py:make_rce_log_prob
+  selected_files:
+    src/exojax/atm/rce_device.py: e4cbb3f9f2f4ebd8fe3422ded8ad80a4f99ae32b84b618f0058498b62287c29f
+    src/exojax/atm/rce_device_implicit.py: 37e2c3be19cae54005bcb7e93188cdbeda61666115dae8afae1397adfc2a1fdd
+    tests/unittests/atm/test_rce_device_implicit.py: 76f4c32f60e2e188225bfda7103f19b4b0e988f520280ccb157f4c64b26198e4
+contexts:
+- id: exojax.radiative_convective_equilibrium.scope
+  scope: A fixed pressure grid has N layer centers followed by one bottom temperature;
+    N+1 upward net radiative interface fluxes include subtraction of any downward
+    direct beam. Connection i joins temperature nodes i and i+1 and selects interface
+    i+1; the top equation always imposes radiative flux balance, with zero top convective
+    flux. The host formulation uses logarithmic temperature gradient minus a supplied
+    neutral gradient. The device formulation accepts a dimensionless stability excess,
+    positive when unstable. The optional example entropy adapter uses differences
+    of mass-specific entropy in J kg^-1 K^-1 divided by a fixed positive reference
+    and log pressure ratio. These stability variants have distinct meanings and are
+    not interchangeable by identity.
+  quantities: {}
+  settings:
+    flux_unit: erg s^-1 cm^-2
+    pressure_unit: bar; only ratios enter the stability formulas
+    entropy_unit: J kg^-1 K^-1
+    flux_tolerance: flux_atol + flux_rtol * abs(F_int); never relative to incident
+      stellar flux
+    stability_tolerance: Matches the selected dimensionless stability normalization
+    implicit_coordinates: u=ln(T/1 K); parameter PyTrees flattened to dimensionless
+      numerical magnitudes relative to explicitly declared parameter units. The finite
+      fixture normalizes its internal-flux and two conductivity coordinates by 1 erg
+      s^-1 cm^-2; its neutral-gradient coordinate is dimensionless.
+    selected_tests: tests/model_contracts/test_rce.py
+    import_lock: mceg/imports/radiative_convective_equilibrium.lock.json
+    planetlib_revision: f61d13fe5d0c5430eced645e27f2424221fdbf82
+    mceg_revision: 4b37f4fe76a741f7bc7d41a2c7c390b1ca431210
+- id: exojax.radiative_convective_equilibrium.cpu_samples.cpu
+  scope: 'Ten named synthetic CPU float64 cases in test_rce.py: asymmetric masks,
+    balance and complementarity signs, two entropy normalizations, host/device JVP/VJP
+    and branch-switch admission. These finite cases do not establish all-input equivalence,
+    general smoothness, opacity accuracy or atmospheric applicability.'
+  quantities: {}
+  settings:
+    backend: cpu
+    precision: float64
+    receipt: mceg/evidence/rce_samples.json
+    selected_passed_cases: 10
+    planetlib_revision: f61d13fe5d0c5430eced645e27f2424221fdbf82
+    mceg_revision: 4b37f4fe76a741f7bc7d41a2c7c390b1ca431210
+- id: exojax.rce.admission.cpu
+  scope: Synthetic device columns, scalar density callbacks and explicit failure cases
+    under JIT and differentiation.
+  quantities: {}
+  settings:
+    backend: cpu
+    precision: float64
+    invalid_derivative: zero
+    case_file: tests/unittests/atm/test_rce_device_implicit.py
+conditions: []
+assessments:
+- id: exojax.radiative_convective_equilibrium.source_correspondence.pending
+  subject: exojax.radiative_convective_equilibrium.source
+  context: exojax.radiative_convective_equilibrium.scope
+  method:
+    id: exojax.rce.scope_review
+    revision: '1'
+    description: Keep source, numerical, derivative and physical questions separate;
+      scoped executions require separate evidence.
+  evidence:
+  - exojax.radiative_convective_equilibrium.source
+  reasons:
+  - The selected source declarations and finite regression examples do not establish
+    this full-scope claim.
+  kind: evidence_support
+  claim: exojax.radiative_convective_equilibrium.source_correspondence
+  claim_revision: '1'
+  status: unknown
+  origin: reviewed
+  equation_pins:
+  - id: planetlib.atmosphere.rce.fixed_mask_residual
+    revision: '1'
+    sha256: 1c3f727479ba13fcbd1ac6ca5dd645e2c52c019da9bc7cbf19fab168fc88a81d
+  - id: planetlib.atmosphere.rce.top_residual
+    revision: '1'
+    sha256: 920151c9dccf940773b2a72b4f290a82b13284c051d8c2c8045d6a3bb4476380
+  - id: planetlib.atmosphere.rce.gradient_excess
+    revision: '1'
+    sha256: d785903a0f58bf906a25fdd538532c366755396ed40513190d3c14839c864625
+  - id: planetlib.atmosphere.rce.convective_flux_recovery
+    revision: '1'
+    sha256: a35e8d27dc3718171301ccc6d7ba7e7e556815aabebaf82192bbfa0a364bfbd6
+  - id: planetlib.atmosphere.rce.entropy_excess
+    revision: '1'
+    sha256: 51cd4d1fce0e1f9356b327246b3742c072aa5c664ff55ea3c0aef91934e094ea
+  - id: planetlib.atmosphere.rce.implicit_tangent
+    revision: '1'
+    sha256: 95366f1818dad6e76555e5c3022efc2dc8ea46dae21b2a79961a47502e40faf4
+  binding_pins:
+  - id: exojax.radiative_convective_equilibrium.binding.host_residual
+    sha256: facb7a30088f915c54de2725ead29f28a0c6e16b48a3d87a47ceebb79f805c5b
+  - id: exojax.radiative_convective_equilibrium.binding.host_top
+    sha256: a2a2aa00f7d50d2235b0ad994c2ca17d0271281854978500600fd37f69a3cb90
+  - id: exojax.radiative_convective_equilibrium.binding.host_gradient
+    sha256: 16d983919919c94413cb880f4075729af33e03f00f0e7452b74a7333bf5f5431
+  - id: exojax.radiative_convective_equilibrium.binding.host_convection
+    sha256: 08e54fc9fbb82f81dd665d8a000a4bca034ddc6e89628620999e4d047bbc7bb5
+  - id: exojax.radiative_convective_equilibrium.binding.device_residual
+    sha256: 0f2278c54bbb63b273de2be243be2909e3892bf46de58f8f983ed14fd9657871
+  - id: exojax.radiative_convective_equilibrium.binding.device_gradient
+    sha256: f7f54f21fb3b9b6b800fe897b4eff87c4edd8c7803bc60f32bef4fee2ea62c0f
+  - id: exojax.radiative_convective_equilibrium.binding.device_convection
+    sha256: ca09e95a57dae32071977560f1011edb71ba3ce5c30d815659588893f7774774
+  - id: exojax.radiative_convective_equilibrium.binding.entropy_callback
+    sha256: 95d72f8770e6081e1f617d1437b83b1d5dba7b81156fde9e65e59eb48ac8c4b7
+  - id: exojax.radiative_convective_equilibrium.binding.host_implicit
+    sha256: 9901b9d027da64c0838193c3936c8af1bd30af68bb30d24b5997af6b3e494e8b
+  - id: exojax.radiative_convective_equilibrium.binding.device_implicit
+    sha256: 17556f5dfd0b3e8ea639a5b1c269690b59ee1c2cfc78517932837d905d202f47
+  mathematical_model_pins:
+  - id: exojax.rce.log_gradient
+    revision: '1'
+    sha256: 226fcb4a94c3ee67919901f6c75d720a1a9562b64c7e02b12c682c622fe071a5
+  - id: exojax.rce.entropy_stability
+    revision: '1'
+    sha256: 674acf52da6d714b3c44de017f1fa6bf6e8503dc523284501e0a260951374c37
+  - id: planetlib.atmosphere.rce.implicit_sensitivity
+    revision: '1'
+    sha256: 1fb1838659a6a4ffc25b27ee0799aa6e726884dd4de5e5c5f2d234ccaec9605c
+- id: exojax.radiative_convective_equilibrium.numerical_domain.pending
+  subject: exojax.radiative_convective_equilibrium.source
+  context: exojax.radiative_convective_equilibrium.scope
+  method:
+    id: exojax.rce.scope_review
+    revision: '1'
+    description: Keep source, numerical, derivative and physical questions separate;
+      scoped executions require separate evidence.
+  evidence:
+  - exojax.radiative_convective_equilibrium.source
+  reasons:
+  - The selected source declarations and finite regression examples do not establish
+    this full-scope claim.
+  kind: evidence_support
+  claim: exojax.radiative_convective_equilibrium.numerical_domain
+  claim_revision: '1'
+  status: unknown
+  origin: reviewed
+  equation_pins:
+  - id: planetlib.atmosphere.rce.fixed_mask_residual
+    revision: '1'
+    sha256: 1c3f727479ba13fcbd1ac6ca5dd645e2c52c019da9bc7cbf19fab168fc88a81d
+  - id: planetlib.atmosphere.rce.top_residual
+    revision: '1'
+    sha256: 920151c9dccf940773b2a72b4f290a82b13284c051d8c2c8045d6a3bb4476380
+  - id: planetlib.atmosphere.rce.gradient_excess
+    revision: '1'
+    sha256: d785903a0f58bf906a25fdd538532c366755396ed40513190d3c14839c864625
+  - id: planetlib.atmosphere.rce.convective_flux_recovery
+    revision: '1'
+    sha256: a35e8d27dc3718171301ccc6d7ba7e7e556815aabebaf82192bbfa0a364bfbd6
+  - id: planetlib.atmosphere.rce.entropy_excess
+    revision: '1'
+    sha256: 51cd4d1fce0e1f9356b327246b3742c072aa5c664ff55ea3c0aef91934e094ea
+  - id: planetlib.atmosphere.rce.implicit_tangent
+    revision: '1'
+    sha256: 95366f1818dad6e76555e5c3022efc2dc8ea46dae21b2a79961a47502e40faf4
+  binding_pins:
+  - id: exojax.radiative_convective_equilibrium.binding.host_residual
+    sha256: facb7a30088f915c54de2725ead29f28a0c6e16b48a3d87a47ceebb79f805c5b
+  - id: exojax.radiative_convective_equilibrium.binding.host_top
+    sha256: a2a2aa00f7d50d2235b0ad994c2ca17d0271281854978500600fd37f69a3cb90
+  - id: exojax.radiative_convective_equilibrium.binding.host_gradient
+    sha256: 16d983919919c94413cb880f4075729af33e03f00f0e7452b74a7333bf5f5431
+  - id: exojax.radiative_convective_equilibrium.binding.host_convection
+    sha256: 08e54fc9fbb82f81dd665d8a000a4bca034ddc6e89628620999e4d047bbc7bb5
+  - id: exojax.radiative_convective_equilibrium.binding.device_residual
+    sha256: 0f2278c54bbb63b273de2be243be2909e3892bf46de58f8f983ed14fd9657871
+  - id: exojax.radiative_convective_equilibrium.binding.device_gradient
+    sha256: f7f54f21fb3b9b6b800fe897b4eff87c4edd8c7803bc60f32bef4fee2ea62c0f
+  - id: exojax.radiative_convective_equilibrium.binding.device_convection
+    sha256: ca09e95a57dae32071977560f1011edb71ba3ce5c30d815659588893f7774774
+  - id: exojax.radiative_convective_equilibrium.binding.entropy_callback
+    sha256: 95d72f8770e6081e1f617d1437b83b1d5dba7b81156fde9e65e59eb48ac8c4b7
+  - id: exojax.radiative_convective_equilibrium.binding.host_implicit
+    sha256: 9901b9d027da64c0838193c3936c8af1bd30af68bb30d24b5997af6b3e494e8b
+  - id: exojax.radiative_convective_equilibrium.binding.device_implicit
+    sha256: 17556f5dfd0b3e8ea639a5b1c269690b59ee1c2cfc78517932837d905d202f47
+  mathematical_model_pins:
+  - id: exojax.rce.log_gradient
+    revision: '1'
+    sha256: 226fcb4a94c3ee67919901f6c75d720a1a9562b64c7e02b12c682c622fe071a5
+  - id: exojax.rce.entropy_stability
+    revision: '1'
+    sha256: 674acf52da6d714b3c44de017f1fa6bf6e8503dc523284501e0a260951374c37
+  - id: planetlib.atmosphere.rce.implicit_sensitivity
+    revision: '1'
+    sha256: 1fb1838659a6a4ffc25b27ee0799aa6e726884dd4de5e5c5f2d234ccaec9605c
+- id: exojax.radiative_convective_equilibrium.derivative_domain.pending
+  subject: exojax.radiative_convective_equilibrium.source
+  context: exojax.radiative_convective_equilibrium.scope
+  method:
+    id: exojax.rce.scope_review
+    revision: '1'
+    description: Keep source, numerical, derivative and physical questions separate;
+      scoped executions require separate evidence.
+  evidence:
+  - exojax.radiative_convective_equilibrium.source
+  reasons:
+  - The selected source declarations and finite regression examples do not establish
+    this full-scope claim.
+  kind: evidence_support
+  claim: exojax.radiative_convective_equilibrium.derivative_domain
+  claim_revision: '1'
+  status: unknown
+  origin: reviewed
+  equation_pins:
+  - id: planetlib.atmosphere.rce.fixed_mask_residual
+    revision: '1'
+    sha256: 1c3f727479ba13fcbd1ac6ca5dd645e2c52c019da9bc7cbf19fab168fc88a81d
+  - id: planetlib.atmosphere.rce.top_residual
+    revision: '1'
+    sha256: 920151c9dccf940773b2a72b4f290a82b13284c051d8c2c8045d6a3bb4476380
+  - id: planetlib.atmosphere.rce.gradient_excess
+    revision: '1'
+    sha256: d785903a0f58bf906a25fdd538532c366755396ed40513190d3c14839c864625
+  - id: planetlib.atmosphere.rce.convective_flux_recovery
+    revision: '1'
+    sha256: a35e8d27dc3718171301ccc6d7ba7e7e556815aabebaf82192bbfa0a364bfbd6
+  - id: planetlib.atmosphere.rce.entropy_excess
+    revision: '1'
+    sha256: 51cd4d1fce0e1f9356b327246b3742c072aa5c664ff55ea3c0aef91934e094ea
+  - id: planetlib.atmosphere.rce.implicit_tangent
+    revision: '1'
+    sha256: 95366f1818dad6e76555e5c3022efc2dc8ea46dae21b2a79961a47502e40faf4
+  binding_pins:
+  - id: exojax.radiative_convective_equilibrium.binding.host_residual
+    sha256: facb7a30088f915c54de2725ead29f28a0c6e16b48a3d87a47ceebb79f805c5b
+  - id: exojax.radiative_convective_equilibrium.binding.host_top
+    sha256: a2a2aa00f7d50d2235b0ad994c2ca17d0271281854978500600fd37f69a3cb90
+  - id: exojax.radiative_convective_equilibrium.binding.host_gradient
+    sha256: 16d983919919c94413cb880f4075729af33e03f00f0e7452b74a7333bf5f5431
+  - id: exojax.radiative_convective_equilibrium.binding.host_convection
+    sha256: 08e54fc9fbb82f81dd665d8a000a4bca034ddc6e89628620999e4d047bbc7bb5
+  - id: exojax.radiative_convective_equilibrium.binding.device_residual
+    sha256: 0f2278c54bbb63b273de2be243be2909e3892bf46de58f8f983ed14fd9657871
+  - id: exojax.radiative_convective_equilibrium.binding.device_gradient
+    sha256: f7f54f21fb3b9b6b800fe897b4eff87c4edd8c7803bc60f32bef4fee2ea62c0f
+  - id: exojax.radiative_convective_equilibrium.binding.device_convection
+    sha256: ca09e95a57dae32071977560f1011edb71ba3ce5c30d815659588893f7774774
+  - id: exojax.radiative_convective_equilibrium.binding.entropy_callback
+    sha256: 95d72f8770e6081e1f617d1437b83b1d5dba7b81156fde9e65e59eb48ac8c4b7
+  - id: exojax.radiative_convective_equilibrium.binding.host_implicit
+    sha256: 9901b9d027da64c0838193c3936c8af1bd30af68bb30d24b5997af6b3e494e8b
+  - id: exojax.radiative_convective_equilibrium.binding.device_implicit
+    sha256: 17556f5dfd0b3e8ea639a5b1c269690b59ee1c2cfc78517932837d905d202f47
+  mathematical_model_pins:
+  - id: exojax.rce.log_gradient
+    revision: '1'
+    sha256: 226fcb4a94c3ee67919901f6c75d720a1a9562b64c7e02b12c682c622fe071a5
+  - id: exojax.rce.entropy_stability
+    revision: '1'
+    sha256: 674acf52da6d714b3c44de017f1fa6bf6e8503dc523284501e0a260951374c37
+  - id: planetlib.atmosphere.rce.implicit_sensitivity
+    revision: '1'
+    sha256: 1fb1838659a6a4ffc25b27ee0799aa6e726884dd4de5e5c5f2d234ccaec9605c
+- id: exojax.radiative_convective_equilibrium.physical_applicability.pending
+  subject: exojax.radiative_convective_equilibrium.source
+  context: exojax.radiative_convective_equilibrium.scope
+  method:
+    id: exojax.rce.scope_review
+    revision: '1'
+    description: Keep source, numerical, derivative and physical questions separate;
+      scoped executions require separate evidence.
+  evidence:
+  - exojax.radiative_convective_equilibrium.source
+  reasons:
+  - The selected source declarations and finite regression examples do not establish
+    this full-scope claim.
+  kind: evidence_support
+  claim: exojax.radiative_convective_equilibrium.physical_applicability
+  claim_revision: '1'
+  status: unknown
+  origin: reviewed
+  equation_pins:
+  - id: planetlib.atmosphere.rce.fixed_mask_residual
+    revision: '1'
+    sha256: 1c3f727479ba13fcbd1ac6ca5dd645e2c52c019da9bc7cbf19fab168fc88a81d
+  - id: planetlib.atmosphere.rce.top_residual
+    revision: '1'
+    sha256: 920151c9dccf940773b2a72b4f290a82b13284c051d8c2c8045d6a3bb4476380
+  - id: planetlib.atmosphere.rce.gradient_excess
+    revision: '1'
+    sha256: d785903a0f58bf906a25fdd538532c366755396ed40513190d3c14839c864625
+  - id: planetlib.atmosphere.rce.convective_flux_recovery
+    revision: '1'
+    sha256: a35e8d27dc3718171301ccc6d7ba7e7e556815aabebaf82192bbfa0a364bfbd6
+  - id: planetlib.atmosphere.rce.entropy_excess
+    revision: '1'
+    sha256: 51cd4d1fce0e1f9356b327246b3742c072aa5c664ff55ea3c0aef91934e094ea
+  - id: planetlib.atmosphere.rce.implicit_tangent
+    revision: '1'
+    sha256: 95366f1818dad6e76555e5c3022efc2dc8ea46dae21b2a79961a47502e40faf4
+  binding_pins:
+  - id: exojax.radiative_convective_equilibrium.binding.host_residual
+    sha256: facb7a30088f915c54de2725ead29f28a0c6e16b48a3d87a47ceebb79f805c5b
+  - id: exojax.radiative_convective_equilibrium.binding.host_top
+    sha256: a2a2aa00f7d50d2235b0ad994c2ca17d0271281854978500600fd37f69a3cb90
+  - id: exojax.radiative_convective_equilibrium.binding.host_gradient
+    sha256: 16d983919919c94413cb880f4075729af33e03f00f0e7452b74a7333bf5f5431
+  - id: exojax.radiative_convective_equilibrium.binding.host_convection
+    sha256: 08e54fc9fbb82f81dd665d8a000a4bca034ddc6e89628620999e4d047bbc7bb5
+  - id: exojax.radiative_convective_equilibrium.binding.device_residual
+    sha256: 0f2278c54bbb63b273de2be243be2909e3892bf46de58f8f983ed14fd9657871
+  - id: exojax.radiative_convective_equilibrium.binding.device_gradient
+    sha256: f7f54f21fb3b9b6b800fe897b4eff87c4edd8c7803bc60f32bef4fee2ea62c0f
+  - id: exojax.radiative_convective_equilibrium.binding.device_convection
+    sha256: ca09e95a57dae32071977560f1011edb71ba3ce5c30d815659588893f7774774
+  - id: exojax.radiative_convective_equilibrium.binding.entropy_callback
+    sha256: 95d72f8770e6081e1f617d1437b83b1d5dba7b81156fde9e65e59eb48ac8c4b7
+  - id: exojax.radiative_convective_equilibrium.binding.host_implicit
+    sha256: 9901b9d027da64c0838193c3936c8af1bd30af68bb30d24b5997af6b3e494e8b
+  - id: exojax.radiative_convective_equilibrium.binding.device_implicit
+    sha256: 17556f5dfd0b3e8ea639a5b1c269690b59ee1c2cfc78517932837d905d202f47
+  mathematical_model_pins:
+  - id: exojax.rce.log_gradient
+    revision: '1'
+    sha256: 226fcb4a94c3ee67919901f6c75d720a1a9562b64c7e02b12c682c622fe071a5
+  - id: exojax.rce.entropy_stability
+    revision: '1'
+    sha256: 674acf52da6d714b3c44de017f1fa6bf6e8503dc523284501e0a260951374c37
+  - id: planetlib.atmosphere.rce.implicit_sensitivity
+    revision: '1'
+    sha256: 1fb1838659a6a4ffc25b27ee0799aa6e726884dd4de5e5c5f2d234ccaec9605c
+- id: exojax.radiative_convective_equilibrium.cpu_samples.reviewed
+  subject: exojax.radiative_convective_equilibrium.source
+  context: exojax.radiative_convective_equilibrium.cpu_samples.cpu
+  method:
+    id: exojax.radiative_convective_equilibrium.finite_execution_review
+    revision: '1'
+    description: Compare the selected source hashes, definitions, test cases and measured
+      results.
+  evidence:
+  - exojax.radiative_convective_equilibrium.cpu_samples.execution
+  reasons:
+  - All ten recorded tests passed with the selected source files and mathematical
+    definitions.
+  - Broader source, numerical-domain, derivative-domain and applicability assessments
+    remain unknown.
+  kind: evidence_support
+  claim: exojax.radiative_convective_equilibrium.cpu_samples
+  claim_revision: '1'
+  status: supported
+  origin: reviewed
+  equation_pins:
+  - id: planetlib.atmosphere.rce.complementarity
+    revision: '1'
+    sha256: bbe80e9b814b75576cab3c7f2e8f1af8571a2680d12091a057b8ecb0f4a57846
+  - id: planetlib.atmosphere.rce.flux_balance
+    revision: '1'
+    sha256: 76e7ccdcae342bd1ab3f451d150ede16b8b1dc3911b41756b892b57f2bcad428
+  - id: planetlib.atmosphere.rce.net_radiative_flux
+    revision: '1'
+    sha256: 46632f8fb4d6051eb4bd5bd9605d6c17a97f7b71a5232167065a64a36dd2853d
+  - id: planetlib.atmosphere.rce.top_convection
+    revision: '1'
+    sha256: 335de36109cb6e0550d96c24f24d50dc3ecdd818f25cbaef62fcf2d945690d02
+  - id: planetlib.atmosphere.rce.gradient_excess
+    revision: '1'
+    sha256: d785903a0f58bf906a25fdd538532c366755396ed40513190d3c14839c864625
+  - id: planetlib.atmosphere.rce.entropy_excess
+    revision: '1'
+    sha256: 51cd4d1fce0e1f9356b327246b3742c072aa5c664ff55ea3c0aef91934e094ea
+  - id: planetlib.atmosphere.rce.convective_flux_recovery
+    revision: '1'
+    sha256: a35e8d27dc3718171301ccc6d7ba7e7e556815aabebaf82192bbfa0a364bfbd6
+  - id: planetlib.atmosphere.rce.fixed_mask_residual
+    revision: '1'
+    sha256: 1c3f727479ba13fcbd1ac6ca5dd645e2c52c019da9bc7cbf19fab168fc88a81d
+  - id: planetlib.atmosphere.rce.top_residual
+    revision: '1'
+    sha256: 920151c9dccf940773b2a72b4f290a82b13284c051d8c2c8045d6a3bb4476380
+  - id: planetlib.atmosphere.rce.implicit_tangent
+    revision: '1'
+    sha256: 95366f1818dad6e76555e5c3022efc2dc8ea46dae21b2a79961a47502e40faf4
+  binding_pins:
+  - id: exojax.radiative_convective_equilibrium.binding.host_residual
+    sha256: facb7a30088f915c54de2725ead29f28a0c6e16b48a3d87a47ceebb79f805c5b
+  - id: exojax.radiative_convective_equilibrium.binding.host_top
+    sha256: a2a2aa00f7d50d2235b0ad994c2ca17d0271281854978500600fd37f69a3cb90
+  - id: exojax.radiative_convective_equilibrium.binding.host_gradient
+    sha256: 16d983919919c94413cb880f4075729af33e03f00f0e7452b74a7333bf5f5431
+  - id: exojax.radiative_convective_equilibrium.binding.host_convection
+    sha256: 08e54fc9fbb82f81dd665d8a000a4bca034ddc6e89628620999e4d047bbc7bb5
+  - id: exojax.radiative_convective_equilibrium.binding.device_residual
+    sha256: 0f2278c54bbb63b273de2be243be2909e3892bf46de58f8f983ed14fd9657871
+  - id: exojax.radiative_convective_equilibrium.binding.device_gradient
+    sha256: f7f54f21fb3b9b6b800fe897b4eff87c4edd8c7803bc60f32bef4fee2ea62c0f
+  - id: exojax.radiative_convective_equilibrium.binding.device_convection
+    sha256: ca09e95a57dae32071977560f1011edb71ba3ce5c30d815659588893f7774774
+  - id: exojax.radiative_convective_equilibrium.binding.entropy_callback
+    sha256: 95d72f8770e6081e1f617d1437b83b1d5dba7b81156fde9e65e59eb48ac8c4b7
+  - id: exojax.radiative_convective_equilibrium.binding.host_implicit
+    sha256: 9901b9d027da64c0838193c3936c8af1bd30af68bb30d24b5997af6b3e494e8b
+  - id: exojax.radiative_convective_equilibrium.binding.device_implicit
+    sha256: 17556f5dfd0b3e8ea639a5b1c269690b59ee1c2cfc78517932837d905d202f47
+  mathematical_model_pins:
+  - id: exojax.rce.log_gradient
+    revision: '1'
+    sha256: 226fcb4a94c3ee67919901f6c75d720a1a9562b64c7e02b12c682c622fe071a5
+  - id: exojax.rce.entropy_stability
+    revision: '1'
+    sha256: 674acf52da6d714b3c44de017f1fa6bf6e8503dc523284501e0a260951374c37
+  - id: planetlib.atmosphere.rce.balance
+    revision: '1'
+    sha256: ee75f521302396af61afff7e860b489533919ecba577f6f29cba6234542d0ff8
+  - id: planetlib.atmosphere.rce.log_gradient
+    revision: '1'
+    sha256: 79e39662adbd829a6bcf512a2eb40ce4f842efeda8824693b3e1da07ae4b8af5
+  - id: planetlib.atmosphere.rce.entropy
+    revision: '1'
+    sha256: c4af5d2bce6545b9cc660fdd67ce531aee9c023df9a472c252eb6e4ae0921c08
+  - id: planetlib.atmosphere.rce.fixed_mask
+    revision: '1'
+    sha256: d7279986e5ca36e71a10e0c5f7d8c85697bb90eb3ab0a7c318800c8bcec393cb
+  - id: planetlib.atmosphere.rce.implicit_sensitivity
+    revision: '1'
+    sha256: 1fb1838659a6a4ffc25b27ee0799aa6e726884dd4de5e5c5f2d234ccaec9605c
+- id: exojax.rce.admission.checked
+  subject: exojax.rce.admission
+  context: exojax.rce.admission.cpu
+  method:
+    id: exojax.rce.admission.status
+    revision: '1'
+    description: Compare ordered guard outcomes, callback execution and JIT derivatives
+      for admissible and rejected inputs.
+  evidence:
+  - exojax.rce.admission.run
+  reasons:
+  - The mixed test verifies two accepted gradients of 10.9 and 5.8 and four distinct
+    rejection statuses. A separate iteration limit test reports primal failure.
+  - Nonfinite density values are caught. A finite value can still have a singular
+    derivative, so the sampler must independently check its gradient.
+  - A numerical rejection within the intended support can change the sampled density.
+    The application must account for every attempted evaluation and its failures.
+  kind: evidence_support
+  claim: exojax.rce.admission.cases
+  claim_revision: '1'
+  status: supported
+  origin: reviewed
+  equation_pins: []
+  binding_pins: []
+follow_ups:
+- id: exojax.radiative_convective_equilibrium.source_correspondence.review
+  target_kind: assessment
+  target: exojax.radiative_convective_equilibrium.source_correspondence.pending
+  revision: null
+  action: Review the bound implementations and component conventions against each
+    shared definition.
+  requires:
+  - Explicit bounded conditions and an immutable review or execution artifact.
+  completion: Append a separately scoped assessment with evidence and native definition
+    pins; retain this assessment.
+  sources:
+  - tests/model_contracts/test_rce.py
+- id: exojax.radiative_convective_equilibrium.numerical_domain.review
+  target_kind: assessment
+  target: exojax.radiative_convective_equilibrium.numerical_domain.pending
+  revision: null
+  action: Define and test a bounded initializer, parameter and resolution domain,
+    including stalls and invalid states.
+  requires:
+  - Explicit bounded conditions and an immutable review or execution artifact.
+  completion: Append a separately scoped assessment with evidence and native definition
+    pins; retain this assessment.
+  sources:
+  - tests/model_contracts/test_rce.py
+- id: exojax.radiative_convective_equilibrium.derivative_domain.review
+  target_kind: assessment
+  target: exojax.radiative_convective_equilibrium.derivative_domain.pending
+  revision: null
+  action: Establish explicit smoothness domains, strict switching margins and independent
+    first-order comparisons; retain failure and zero-tangent rejection cases.
+  requires:
+  - Explicit bounded conditions and an immutable review or execution artifact.
+  completion: Append a separately scoped assessment with evidence and native definition
+    pins; retain this assessment.
+  sources:
+  - tests/model_contracts/test_rce.py
+- id: exojax.radiative_convective_equilibrium.physical_applicability.review
+  target_kind: assessment
+  target: exojax.radiative_convective_equilibrium.physical_applicability.pending
+  revision: null
+  action: Specify an atmosphere, opacity and thermodynamic closures, observational
+    criteria and independent physical evidence.
+  requires:
+  - Explicit bounded conditions and an immutable review or execution artifact.
+  completion: Append a separately scoped assessment with evidence and native definition
+    pins; retain this assessment.
+  sources:
+  - tests/model_contracts/test_rce.py
+follow_up_resolutions: []
+migration: null
+equations:
+- id: planetlib.atmosphere.rce.complementarity
+  revision: '1'
+  description: Convective neutrality and stable radiative connections.
+  scope: 'One interior connection: convection is upward, stable inactive connections
+    have nonpositive excess, and positive convection requires neutrality. Degenerate
+    F_conv=g=0 admits more than one mask.'
+  symbols:
+    F_conv:
+      latex: F_{\rm conv}
+      description: Upward convective flux at the interface associated with one interior
+        connection.
+      unit: erg s^-1 cm^-2
+    g:
+      latex: g
+      description: Caller-selected dimensionless convective instability excess at
+        one connection.
+      unit: '1'
+  assumptions: []
+  evidence:
+  - planetlib.atmosphere.rce.source
+  sympy:
+    format: sympy-srepr-v1
+    expression: And(GreaterThan(Symbol('F_conv', real=True), Integer(0)), LessThan(Symbol('g',
+      real=True), Integer(0)), Equality(Mul(Symbol('F_conv', real=True), Symbol('g',
+      real=True)), Integer(0)))
+- id: planetlib.atmosphere.rce.flux_balance
+  revision: '1'
+  description: Constant net total flux in steady radiative-convective equilibrium.
+  scope: One interface in a plane-parallel column without an additional material energy
+    source or sink; direct irradiation is already in net radiation.
+  symbols:
+    F_rad:
+      latex: F_{\rm rad}
+      description: Net upward bolometric radiative flux at the selected interface.
+      unit: erg s^-1 cm^-2
+    F_conv:
+      latex: F_{\rm conv}
+      description: Upward convective flux at the same selected interface.
+      unit: erg s^-1 cm^-2
+    F_int:
+      latex: F_{\rm int}
+      description: Prescribed constant net upward internal flux through the whole
+        column.
+      unit: erg s^-1 cm^-2
+  assumptions: []
+  evidence:
+  - planetlib.atmosphere.rce.source
+  sympy:
+    format: sympy-srepr-v1
+    expression: Equality(Add(Symbol('F_conv', real=True), Symbol('F_rad', real=True)),
+      Symbol('F_int', real=True))
+- id: planetlib.atmosphere.rce.net_radiative_flux
+  revision: '1'
+  description: Net upward radiative-flux convention.
+  scope: One interface with consistently integrated diffuse and direct components;
+    no transport closure or opacity representation is selected.
+  symbols:
+    F_rad:
+      latex: F_{\rm rad}
+      description: Net upward bolometric radiative flux at the interface associated
+        with one interior connection.
+      unit: erg s^-1 cm^-2
+    F_up:
+      latex: F_{\rm up}
+      description: Upward diffuse bolometric flux at that interface, including thermal
+        and reflected light.
+      unit: erg s^-1 cm^-2
+    F_down:
+      latex: F_{\rm down}
+      description: Downward diffuse bolometric flux at that interface, excluding the
+        direct incident beam.
+      unit: erg s^-1 cm^-2
+    F_direct:
+      latex: F_{\rm direct}
+      description: Downward direct-beam bolometric flux at that interface.
+      unit: erg s^-1 cm^-2
+  assumptions: []
+  evidence:
+  - planetlib.atmosphere.rce.source
+  sympy:
+    format: sympy-srepr-v1
+    expression: Equality(Symbol('F_rad', real=True), Add(Mul(Integer(-1), Symbol('F_direct',
+      real=True)), Mul(Integer(-1), Symbol('F_down', real=True)), Symbol('F_up', real=True)))
+- id: planetlib.atmosphere.rce.top_convection
+  revision: '1'
+  description: No convective energy transport across the top boundary.
+  scope: A chosen boundary condition, not a relation imposed on the bottom temperature
+    or incident radiation.
+  symbols:
+    F_conv_top:
+      latex: F_{\rm conv,top}
+      description: Upward convective flux at the top boundary.
+      unit: erg s^-1 cm^-2
+  assumptions: []
+  evidence:
+  - planetlib.atmosphere.rce.source
+  sympy:
+    format: sympy-srepr-v1
+    expression: Equality(Symbol('F_conv_top', real=True), Integer(0))
+- id: planetlib.atmosphere.rce.gradient_excess
+  revision: '1'
+  description: Finite logarithmic temperature-gradient instability excess.
+  scope: One ordered pressure connection using a supplied neutral gradient. The gradient
+    may vary with state and composition; this relation supplies no thermodynamic closure.
+  symbols:
+    g_T:
+      latex: g_T
+      description: Log-temperature-gradient excess above the supplied neutral gradient.
+      unit: '1'
+    T_upper:
+      latex: T_u
+      description: Gas temperature at the shallower endpoint of one connection.
+      unit: K
+    T_lower:
+      latex: T_d
+      description: Gas temperature at the deeper endpoint of the same connection.
+      unit: K
+    P_upper:
+      latex: P_u
+      description: Gas pressure at the shallower temperature node of one connection.
+      unit: bar
+    P_lower:
+      latex: P_d
+      description: Gas pressure at the deeper temperature node of that connection.
+      unit: bar
+    nabla_neutral:
+      latex: \nabla_{\rm neutral}
+      description: Prescribed neutral logarithmic temperature gradient for the selected
+        connection.
+      unit: '1'
+  assumptions:
+  - Temperatures are positive and 0 < P_upper < P_lower.
+  evidence:
+  - planetlib.atmosphere.rce.source
+  sympy:
+    format: sympy-srepr-v1
+    expression: Equality(Symbol('g_T', real=True), Add(Mul(Integer(-1), Symbol('nabla_neutral',
+      real=True)), Mul(Pow(log(Mul(Symbol('P_lower', real=True), Pow(Symbol('P_upper',
+      real=True), Integer(-1)))), Integer(-1)), log(Mul(Symbol('T_lower', real=True),
+      Pow(Symbol('T_upper', real=True), Integer(-1)))))))
+- id: planetlib.atmosphere.rce.entropy_excess
+  revision: '1'
+  description: Finite mass-specific entropy-gradient instability excess.
+  scope: A separately selected entropy-based criterion. The same conserved material
+    mixture and entropy convention are used at both endpoints; composition-dependent
+    and phase responses belong to the supplied entropy model. This is not asserted
+    equal to the logarithmic temperature excess.
+  symbols:
+    g_s:
+      latex: g_s
+      description: Specific-entropy increase toward higher pressure divided by a positive
+        entropy reference.
+      unit: '1'
+    s_upper:
+      latex: s_u
+      description: Specific entropy per conserved material mass at the shallower endpoint.
+      unit: J kg^-1 K^-1
+    s_lower:
+      latex: s_d
+      description: Specific entropy per the same conserved material mass at the deeper
+        endpoint.
+      unit: J kg^-1 K^-1
+    s_ref:
+      latex: s_{\rm ref}
+      description: Fixed positive specific-entropy normalization for the finite entropy
+        criterion.
+      unit: J kg^-1 K^-1
+    P_upper:
+      latex: P_u
+      description: Gas pressure at the shallower temperature node of one connection.
+      unit: bar
+    P_lower:
+      latex: P_d
+      description: Gas pressure at the deeper temperature node of that connection.
+      unit: bar
+  assumptions:
+  - s_ref is fixed and positive; 0 < P_upper < P_lower.
+  - Use as a buoyancy criterion requires a separate physical justification; no double-diffusive,
+    rainout or compositional-stability model is supplied.
+  evidence:
+  - planetlib.atmosphere.rce.source
+  sympy:
+    format: sympy-srepr-v1
+    expression: Equality(Symbol('g_s', real=True), Mul(Pow(Symbol('s_ref', real=True),
+      Integer(-1)), Add(Symbol('s_lower', real=True), Mul(Integer(-1), Symbol('s_upper',
+      real=True))), Pow(log(Mul(Symbol('P_lower', real=True), Pow(Symbol('P_upper',
+      real=True), Integer(-1)))), Integer(-1))))
+- id: planetlib.atmosphere.rce.convective_flux_recovery
+  revision: '1'
+  description: Recover candidate convective flux from a selected fixed mask.
+  scope: At arbitrary trials this candidate may be negative. The recovered value must
+    separately pass complementarity before equilibrium is accepted; inactive connections
+    recover zero.
+  symbols:
+    F_conv:
+      latex: F_{\rm conv}
+      description: Upward convective flux at the interface associated with one interior
+        connection.
+      unit: erg s^-1 cm^-2
+    m:
+      latex: m
+      description: Fixed binary convective selection for one interior connection.
+      unit: '1'
+    F_int:
+      latex: F_{\rm int}
+      description: Prescribed constant net upward internal flux through the whole
+        column.
+      unit: erg s^-1 cm^-2
+    F_rad:
+      latex: F_{\rm rad}
+      description: Net upward bolometric radiative flux at the interface associated
+        with one interior connection.
+      unit: erg s^-1 cm^-2
+  assumptions:
+  - m is binary.
+  evidence:
+  - planetlib.atmosphere.rce.source
+  sympy:
+    format: sympy-srepr-v1
+    expression: Equality(Symbol('F_conv', real=True), Mul(Symbol('m', real=True),
+      Add(Symbol('F_int', real=True), Mul(Integer(-1), Symbol('F_rad', real=True)))))
+- id: planetlib.atmosphere.rce.fixed_mask_residual
+  revision: '1'
+  description: Dimensionless reduced residual for a fixed interior convective selection.
+  scope: For m=1 neutrality is selected; for m=0 radiative balance is selected. This
+    is a residual definition at arbitrary trial states, not an assertion of a solution
+    or complementarity admission.
+  symbols:
+    r:
+      latex: r
+      description: Dimensionless reduced residual at one interior connection for a
+        fixed mask.
+      unit: '1'
+    m:
+      latex: m
+      description: Fixed binary convective selection for one interior connection.
+      unit: '1'
+    g:
+      latex: g
+      description: Caller-selected dimensionless convective instability excess at
+        one connection.
+      unit: '1'
+    stability_scale:
+      latex: g_{\rm scale}
+      description: Positive normalization for the selected instability excess.
+      unit: '1'
+    F_rad:
+      latex: F_{\rm rad}
+      description: Net upward bolometric radiative flux at the interface associated
+        with one interior connection.
+      unit: erg s^-1 cm^-2
+    F_int:
+      latex: F_{\rm int}
+      description: Prescribed constant net upward internal flux through the whole
+        column.
+      unit: erg s^-1 cm^-2
+    flux_scale:
+      latex: f_{\rm scale}
+      description: Positive flux normalization for a reduced residual.
+      unit: erg s^-1 cm^-2
+  assumptions:
+  - m is binary and both normalization scales are positive.
+  evidence:
+  - planetlib.atmosphere.rce.source
+  sympy:
+    format: sympy-srepr-v1
+    expression: Equality(Symbol('r', real=True), Add(Mul(Symbol('g', real=True), Symbol('m',
+      real=True), Pow(Symbol('stability_scale', real=True), Integer(-1))), Mul(Pow(Symbol('flux_scale',
+      real=True), Integer(-1)), Add(Integer(1), Mul(Integer(-1), Symbol('m', real=True))),
+      Add(Mul(Integer(-1), Symbol('F_int', real=True)), Symbol('F_rad', real=True)))))
+- id: planetlib.atmosphere.rce.top_residual
+  revision: '1'
+  description: Top radiative energy-balance residual.
+  scope: The first reduced equation is always radiative; its zero follows from total
+    flux balance and the zero top convective flux.
+  symbols:
+    r_top:
+      latex: r_{\rm top}
+      description: Dimensionless top-boundary radiative balance residual.
+      unit: '1'
+    F_rad_top:
+      latex: F_{\rm rad,top}
+      description: Net upward bolometric radiative flux at the top boundary.
+      unit: erg s^-1 cm^-2
+    F_int:
+      latex: F_{\rm int}
+      description: Prescribed constant net upward internal flux through the whole
+        column.
+      unit: erg s^-1 cm^-2
+    flux_scale:
+      latex: f_{\rm scale}
+      description: Positive flux normalization for a reduced residual.
+      unit: erg s^-1 cm^-2
+  assumptions:
+  - flux_scale is positive.
+  evidence:
+  - planetlib.atmosphere.rce.source
+  sympy:
+    format: sympy-srepr-v1
+    expression: Equality(Symbol('r_top', real=True), Mul(Pow(Symbol('flux_scale',
+      real=True), Integer(-1)), Add(Mul(Integer(-1), Symbol('F_int', real=True)),
+      Symbol('F_rad_top', real=True))))
+- id: planetlib.atmosphere.rce.implicit_tangent
+  revision: '1'
+  description: Implicit parameter response of an admitted fixed-mask root.
+  scope: For each residual row i and normalized parameter a, A and B are the supplied
+    partial derivatives of the same reduced residual. This relation computes neither
+    those derivatives nor an RCE root.
+  symbols:
+    A:
+      latex: A
+      description: Supplied partial Jacobian dR_i/du_j of the dimensionless fixed-mask
+        residual at a root.
+      unit: '1'
+    B:
+      latex: B
+      description: Supplied partial Jacobian dR_i/dtheta_a at fixed log-temperature
+        coordinates and mask.
+      unit: '1'
+    D:
+      latex: D
+      description: Local implicit response du_j/dtheta_a on the same admitted branch.
+      unit: '1'
+    i:
+      latex: i
+      description: Row index of the N+1 reduced residuals, including the top row.
+      unit: '1'
+    j:
+      latex: j
+      description: Index of an N+1-component log-temperature coordinate.
+      unit: '1'
+    a:
+      latex: a
+      description: Index of one chosen dimensionless normalized input parameter.
+      unit: '1'
+    N:
+      latex: N
+      description: Number of atmospheric layers and index of the bottom temperature.
+      unit: '1'
+  assumptions:
+  - The root is converged and physically admitted with a fixed mask and strict complementarity.
+  - The residual is continuously differentiable locally and its square log-temperature
+    Jacobian A is nonsingular.
+  - Opacity, source, chemistry and thermodynamic derivatives belong to A and B; mask
+    switches and nonsmooth physics are excluded.
+  evidence:
+  - planetlib.atmosphere.rce.source
+  sympy:
+    format: sympy-srepr-v1
+    expression: Equality(Sum(Mul(Function('A')(Symbol('i', integer=True, nonnegative=True),
+      Symbol('j', integer=True, nonnegative=True)), Function('D')(Symbol('j', integer=True,
+      nonnegative=True), Symbol('a', integer=True, nonnegative=True))), Tuple(Symbol('j',
+      integer=True, nonnegative=True), Integer(0), Symbol('N', integer=True, nonnegative=True))),
+      Mul(Integer(-1), Function('B')(Symbol('i', integer=True, nonnegative=True),
+      Symbol('a', integer=True, nonnegative=True))))
+bindings:
+- id: exojax.radiative_convective_equilibrium.binding.host_residual
+  equation:
+    id: planetlib.atmosphere.rce.fixed_mask_residual
+    revision: '1'
+  subject: exojax.radiative_convective_equilibrium.source
+  source: src/exojax/atm/rce.py
+  symbol: rce_residual
+  arguments:
+    internal_flux:
+      symbol: F_int
+      scale: 1.0
+      offset: 0.0
+    flux_scale:
+      symbol: flux_scale
+      scale: 1.0
+      offset: 0.0
+    gradient_scale:
+      symbol: stability_scale
+      scale: 1.0
+      offset: 0.0
+  result: null
+  constants: {}
+  note: Location and scalar normalization mapping. Array masks, callback radiation,
+    bottom-temperature packing and output components are described by the Context
+    and tested separately; AST inspection does not infer them.
+- id: exojax.radiative_convective_equilibrium.binding.host_top
+  equation:
+    id: planetlib.atmosphere.rce.top_residual
+    revision: '1'
+  subject: exojax.radiative_convective_equilibrium.source
+  source: src/exojax/atm/rce.py
+  symbol: rce_residual
+  arguments: {}
+  result: null
+  constants: {}
+  note: The first result component always uses the first radiative interface flux.
+    This is not a scalar return binding.
+- id: exojax.radiative_convective_equilibrium.binding.host_gradient
+  equation:
+    id: planetlib.atmosphere.rce.gradient_excess
+    revision: '1'
+  subject: exojax.radiative_convective_equilibrium.source
+  source: src/exojax/atm/rce.py
+  symbol: rce_residual
+  arguments: {}
+  result: null
+  constants: {}
+  note: 'Location only: scalar, array or callable neutral gradient is evaluated at
+    the supplied temperatures. Its temperature dependence belongs in the Jacobian;
+    bottom pressure is the final node.'
+- id: exojax.radiative_convective_equilibrium.binding.host_convection
+  equation:
+    id: planetlib.atmosphere.rce.convective_flux_recovery
+    revision: '1'
+  subject: exojax.radiative_convective_equilibrium.source
+  source: src/exojax/atm/rce.py
+  symbol: solve_rce
+  arguments: {}
+  result: null
+  constants: {}
+  note: 'Location only: returned RceResult.convective_flux has zero top component;
+    lower interfaces use the accepted mask. Converged also requires stable inactive
+    and nonnegative active flux conditions.'
+- id: exojax.radiative_convective_equilibrium.binding.device_residual
+  equation:
+    id: planetlib.atmosphere.rce.fixed_mask_residual
+    revision: '1'
+  subject: exojax.radiative_convective_equilibrium.source
+  source: src/exojax/atm/rce_device.py
+  symbol: _scaled_residual
+  arguments:
+    internal_flux:
+      symbol: F_int
+      scale: 1.0
+      offset: 0.0
+    flux_tolerance:
+      symbol: flux_scale
+      scale: 1.0
+      offset: 0.0
+    stability_atol:
+      symbol: stability_scale
+      scale: 1.0
+      offset: 0.0
+  result: null
+  constants: {}
+  note: 'Location and scalar scales: ColumnEvaluation fields, array masks and concatenated
+    components are not represented by scalar bindings.'
+- id: exojax.radiative_convective_equilibrium.binding.device_gradient
+  equation:
+    id: planetlib.atmosphere.rce.gradient_excess
+    revision: '1'
+  subject: exojax.radiative_convective_equilibrium.source
+  source: src/exojax/atm/rce_device.py
+  symbol: make_gradient_evaluator
+  arguments: {}
+  result: null
+  constants: {}
+  note: 'Factory location only: its returned callback evaluates the log-gradient variant
+    and retains temperature-dependent neutral-gradient derivatives.'
+- id: exojax.radiative_convective_equilibrium.binding.device_convection
+  equation:
+    id: planetlib.atmosphere.rce.convective_flux_recovery
+    revision: '1'
+  subject: exojax.radiative_convective_equilibrium.source
+  source: src/exojax/atm/rce_device.py
+  symbol: make_device_rce_solver
+  arguments: {}
+  result: null
+  constants: {}
+  note: 'Factory location only: its returned solver reconstructs convection from the
+    accepted mask and returns separate convergence and physics/domain validity diagnostics.'
+- id: exojax.radiative_convective_equilibrium.binding.entropy_callback
+  equation:
+    id: planetlib.atmosphere.rce.entropy_excess
+    revision: '1'
+  subject: exojax.radiative_convective_equilibrium.source
+  source: examples/_rce_entropy.py
+  symbol: make_entropy_evaluator
+  arguments: {}
+  result: null
+  constants: {}
+  note: 'Optional example factory, not packaged thermodynamic physics: the returned
+    callback shares one supplied chemistry/entropy state with radiation and uses a
+    fixed positive entropy_scale. Its conserved-mass entropy and chemistry model need
+    their own scientific review.'
+- id: exojax.radiative_convective_equilibrium.binding.host_implicit
+  equation:
+    id: planetlib.atmosphere.rce.implicit_tangent
+    revision: '1'
+  subject: exojax.radiative_convective_equilibrium.source
+  source: src/exojax/atm/rce_implicit.py
+  symbol: make_implicit_rce_solver
+  arguments: {}
+  result: null
+  constants: {}
+  note: 'Location only: first-order sensitivity of log temperatures on an admitted
+    fixed active set. JAX transposes the local tangent rule for VJPs. The solver iterations,
+    seed, discrete mask selection and choice between equilibrium branches are not
+    differentiated.'
+- id: exojax.radiative_convective_equilibrium.binding.device_implicit
+  equation:
+    id: planetlib.atmosphere.rce.implicit_tangent
+    revision: '1'
+  subject: exojax.radiative_convective_equilibrium.source
+  source: src/exojax/atm/rce_device_implicit.py
+  symbol: make_device_implicit_rce_solver
+  arguments: {}
+  result: null
+  constants: {}
+  note: 'Location only: first-order sensitivity of log temperatures on an admitted
+    fixed active set. JAX transposes the local tangent rule for VJPs. The solver iterations,
+    seed, discrete mask selection and choice between equilibrium branches are not
+    differentiated.'
+decisions: []
+quantities:
+- id: planetlib.atmosphere.rce.quantity.F_conv
+  revision: '1'
+  latex: F_{\rm conv}
+  description: Upward convective flux at the interface associated with one interior
+    connection.
+  unit: erg s^-1 cm^-2
+  domain: Nonnegative at an admissible equilibrium; no mixing-length transport law
+    is specified.
+  coordinates: []
+- id: planetlib.atmosphere.rce.quantity.F_conv_top
+  revision: '1'
+  latex: F_{\rm conv,top}
+  description: Upward convective flux at the top boundary.
+  unit: erg s^-1 cm^-2
+  domain: Exactly zero in this selected boundary model.
+  coordinates: []
+- id: planetlib.atmosphere.rce.quantity.F_direct
+  revision: '1'
+  latex: F_{\rm direct}
+  description: Downward direct-beam bolometric flux at that interface.
+  unit: erg s^-1 cm^-2
+  domain: Nonnegative magnitude; omit from F_down to avoid double counting.
+  coordinates: []
+- id: planetlib.atmosphere.rce.quantity.F_down
+  revision: '1'
+  latex: F_{\rm down}
+  description: Downward diffuse bolometric flux at that interface, excluding the direct
+    incident beam.
+  unit: erg s^-1 cm^-2
+  domain: Nonnegative magnitude; includes thermal and scattered light.
+  coordinates: []
+- id: planetlib.atmosphere.rce.quantity.F_int
+  revision: '1'
+  latex: F_{\rm int}
+  description: Prescribed constant net upward internal flux through the whole column.
+  unit: erg s^-1 cm^-2
+  domain: Nonnegative; irradiation is already included in F_rad, not added to this
+    target.
+  coordinates: []
+- id: planetlib.atmosphere.rce.quantity.F_rad
+  revision: '1'
+  latex: F_{\rm rad}
+  description: Net upward bolometric radiative flux at the interface associated with
+    one interior connection.
+  unit: erg s^-1 cm^-2
+  domain: Signed; includes downward incident stellar radiation with a minus sign.
+  coordinates: []
+- id: planetlib.atmosphere.rce.quantity.F_rad_top
+  revision: '1'
+  latex: F_{\rm rad,top}
+  description: Net upward bolometric radiative flux at the top boundary.
+  unit: erg s^-1 cm^-2
+  domain: Signed with the same direct-beam convention as F_rad; distinct spatial location.
+  coordinates: []
+- id: planetlib.atmosphere.rce.quantity.F_up
+  revision: '1'
+  latex: F_{\rm up}
+  description: Upward diffuse bolometric flux at that interface, including thermal
+    and reflected light.
+  unit: erg s^-1 cm^-2
+  domain: Nonnegative magnitude; uses the same spectral and angular integration as
+    F_down.
+  coordinates: []
+- id: planetlib.atmosphere.rce.quantity.g
+  revision: '1'
+  latex: g
+  description: Caller-selected dimensionless convective instability excess at one
+    connection.
+  unit: '1'
+  domain: Positive is unstable; zero is neutral. The caller supplies and justifies
+    the physical criterion.
+  coordinates: []
+- id: planetlib.atmosphere.rce.quantity.P_lower
+  revision: '1'
+  latex: P_d
+  description: Gas pressure at the deeper temperature node of that connection.
+  unit: bar
+  domain: Strictly greater than P_upper; the last connection ends at lower-boundary
+    pressure.
+  coordinates: []
+- id: planetlib.atmosphere.rce.quantity.P_upper
+  revision: '1'
+  latex: P_u
+  description: Gas pressure at the shallower temperature node of one connection.
+  unit: bar
+  domain: 0 < P_upper < P_lower; pressure enters logarithms only through dimensionless
+    ratios.
+  coordinates: []
+- id: planetlib.atmosphere.rce.quantity.T_lower
+  revision: '1'
+  latex: T_d
+  description: Gas temperature at the deeper endpoint of the same connection.
+  unit: K
+  domain: Positive; the final connection endpoint is the lower-boundary temperature.
+  coordinates: []
+- id: planetlib.atmosphere.rce.quantity.T_upper
+  revision: '1'
+  latex: T_u
+  description: Gas temperature at the shallower endpoint of one connection.
+  unit: K
+  domain: Positive; for N layers, connections join successive centers and then the
+    last center to the bottom.
+  coordinates: []
+- id: planetlib.atmosphere.rce.quantity.g_T
+  revision: '1'
+  latex: g_T
+  description: Log-temperature-gradient excess above the supplied neutral gradient.
+  unit: '1'
+  domain: Finite-connection criterion, not a universal equilibrium-chemistry entropy
+    gradient.
+  coordinates: []
+- id: planetlib.atmosphere.rce.quantity.nabla_neutral
+  revision: '1'
+  latex: \nabla_{\rm neutral}
+  description: Prescribed neutral logarithmic temperature gradient for the selected
+    connection.
+  unit: '1'
+  domain: Positive; may depend on temperature, pressure and parameters. Its derivatives
+    must not be frozen implicitly.
+  coordinates: []
+- id: planetlib.atmosphere.rce.quantity.g_s
+  revision: '1'
+  latex: g_s
+  description: Specific-entropy increase toward higher pressure divided by a positive
+    entropy reference.
+  unit: '1'
+  domain: Finite-connection entropy criterion with a separately justified thermodynamic
+    and buoyancy model.
+  coordinates: []
+- id: planetlib.atmosphere.rce.quantity.s_lower
+  revision: '1'
+  latex: s_d
+  description: Specific entropy per the same conserved material mass at the deeper
+    endpoint.
+  unit: J kg^-1 K^-1
+  domain: Chemistry may equilibrate locally; gas particle number is not assumed conserved.
+  coordinates: []
+- id: planetlib.atmosphere.rce.quantity.s_ref
+  revision: '1'
+  latex: s_{\rm ref}
+  description: Fixed positive specific-entropy normalization for the finite entropy
+    criterion.
+  unit: J kg^-1 K^-1
+  domain: Strictly positive and state independent; changes magnitude, not the stability
+    sign.
+  coordinates: []
+- id: planetlib.atmosphere.rce.quantity.s_upper
+  revision: '1'
+  latex: s_u
+  description: Specific entropy per conserved material mass at the shallower endpoint.
+  unit: J kg^-1 K^-1
+  domain: Uses the same mass denominator, entropy reference and conserved elemental
+    mixture as s_lower.
+  coordinates: []
+- id: planetlib.atmosphere.rce.quantity.flux_scale
+  revision: '1'
+  latex: f_{\rm scale}
+  description: Positive flux normalization for a reduced residual.
+  unit: erg s^-1 cm^-2
+  domain: Strictly positive; may be a numerical tolerance, not a physical flux target.
+  coordinates: []
+- id: planetlib.atmosphere.rce.quantity.m
+  revision: '1'
+  latex: m
+  description: Fixed binary convective selection for one interior connection.
+  unit: '1'
+  domain: Exactly zero or one; one selects neutrality. Not a continuously differentiable
+    physical variable.
+  coordinates: []
+- id: planetlib.atmosphere.rce.quantity.r
+  revision: '1'
+  latex: r
+  description: Dimensionless reduced residual at one interior connection for a fixed
+    mask.
+  unit: '1'
+  domain: Its zero is necessary; complementarity inequalities still require separate
+    admission.
+  coordinates: []
+- id: planetlib.atmosphere.rce.quantity.r_top
+  revision: '1'
+  latex: r_{\rm top}
+  description: Dimensionless top-boundary radiative balance residual.
+  unit: '1'
+  domain: The top has no convective switch and always imposes radiative balance.
+  coordinates: []
+- id: planetlib.atmosphere.rce.quantity.stability_scale
+  revision: '1'
+  latex: g_{\rm scale}
+  description: Positive normalization for the selected instability excess.
+  unit: '1'
+  domain: Strictly positive; does not change the physical neutrality condition.
+  coordinates: []
+- id: planetlib.atmosphere.rce.quantity.A
+  revision: '1'
+  latex: A
+  description: Supplied partial Jacobian dR_i/du_j of the dimensionless fixed-mask
+    residual at a root.
+  unit: '1'
+  domain: Square and nonsingular; u_j=log(T_j/(1 K)), with all opacity and thermodynamic
+    responses included.
+  coordinates: []
+- id: planetlib.atmosphere.rce.quantity.B
+  revision: '1'
+  latex: B
+  description: Supplied partial Jacobian dR_i/dtheta_a at fixed log-temperature coordinates
+    and mask.
+  unit: '1'
+  domain: The same residual, root and fixed mask as A; theta denotes dimensionless
+    normalized parameters.
+  coordinates: []
+- id: planetlib.atmosphere.rce.quantity.D
+  revision: '1'
+  latex: D
+  description: Local implicit response du_j/dtheta_a on the same admitted branch.
+  unit: '1'
+  domain: Only a smooth branch with strict complementarity and nonsingular A; not
+    a derivative through solver iterations.
+  coordinates: []
+- id: planetlib.atmosphere.rce.quantity.N
+  revision: '1'
+  latex: N
+  description: Number of atmospheric layers and index of the bottom temperature.
+  unit: '1'
+  domain: Positive integer; there are N+1 temperature nodes and reduced residuals.
+  coordinates: []
+- id: planetlib.atmosphere.rce.quantity.a
+  revision: '1'
+  latex: a
+  description: Index of one chosen dimensionless normalized input parameter.
+  unit: '1'
+  domain: Within the externally selected finite parameter vector; dimensional parameters
+    require explicit normalization.
+  coordinates: []
+- id: planetlib.atmosphere.rce.quantity.i
+  revision: '1'
+  latex: i
+  description: Row index of the N+1 reduced residuals, including the top row.
+  unit: '1'
+  domain: Integer from zero through N; zero is top radiative balance.
+  coordinates: []
+- id: planetlib.atmosphere.rce.quantity.j
+  revision: '1'
+  latex: j
+  description: Index of an N+1-component log-temperature coordinate.
+  unit: '1'
+  domain: Integer from zero through N; the first N are centers and N is the bottom
+    boundary.
+  coordinates: []
+mathematical_models:
+- id: exojax.rce.log_gradient
+  revision: '1'
+  description: Provider selection of the log-temperature-gradient stability criterion
+    in the common RCE equations.
+  scope: One selected center-to-center or last-center-to-bottom connection and the
+    separate top flux condition. Repeat this component with the provider grid topology.
+    The residual and complementarity relation use g_T explicitly; no identity between
+    different stability criteria is assumed. Radiation, chemistry, entropy or the
+    neutral gradient and their temperature/parameter dependencies remain caller-supplied.
+    The graph states the chosen balance and residual composition; it is not a complete
+    radiative/thermodynamic closure, a solver algorithm or an existence, convergence
+    or smoothness certificate.
+  quantities:
+    F_rad:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.F_rad
+        revision: '1'
+      role: derived
+    F_rad_top:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.F_rad_top
+        revision: '1'
+      role: input
+    F_int:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.F_int
+        revision: '1'
+      role: parameter
+    m:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.m
+        revision: '1'
+      role: parameter
+    flux_scale:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.flux_scale
+        revision: '1'
+      role: parameter
+    stability_scale:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.stability_scale
+        revision: '1'
+      role: parameter
+    r:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.r
+        revision: '1'
+      role: derived
+    r_top:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.r_top
+        revision: '1'
+      role: derived
+    F_conv:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.F_conv
+        revision: '1'
+      role: unknown
+    F_up:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.F_up
+        revision: '1'
+      role: input
+    F_down:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.F_down
+        revision: '1'
+      role: input
+    F_direct:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.F_direct
+        revision: '1'
+      role: input
+    F_conv_top:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.F_conv_top
+        revision: '1'
+      role: unknown
+    g_T:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.g_T
+        revision: '1'
+      role: derived
+    T_upper:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.T_upper
+        revision: '1'
+      role: unknown
+    T_lower:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.T_lower
+        revision: '1'
+      role: unknown
+    P_upper:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.P_upper
+        revision: '1'
+      role: input
+    P_lower:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.P_lower
+        revision: '1'
+      role: input
+    nabla_neutral:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.nabla_neutral
+        revision: '1'
+      role: input
+  relations:
+  - id: exojax.rce.log_gradient.relation.fixed_mask_residual
+    equation:
+      id: planetlib.atmosphere.rce.fixed_mask_residual
+      revision: '1'
+    kind: equation
+    role: Interior fixed-mask residual
+    quantities:
+      r: r
+      m: m
+      g: g_T
+      stability_scale: stability_scale
+      F_rad: F_rad
+      F_int: F_int
+      flux_scale: flux_scale
+  - id: exojax.rce.log_gradient.relation.top_residual
+    equation:
+      id: planetlib.atmosphere.rce.top_residual
+      revision: '1'
+    kind: equation
+    role: Top radiative residual
+    quantities:
+      r_top: r_top
+      F_rad_top: F_rad_top
+      F_int: F_int
+      flux_scale: flux_scale
+  - id: exojax.rce.log_gradient.relation.convective_flux_recovery
+    equation:
+      id: planetlib.atmosphere.rce.convective_flux_recovery
+      revision: '1'
+    kind: equation
+    role: Candidate convective flux, before admissibility
+    quantities:
+      F_conv: F_conv
+      m: m
+      F_int: F_int
+      F_rad: F_rad
+  - id: exojax.rce.log_gradient.relation.net_radiative_flux
+    equation:
+      id: planetlib.atmosphere.rce.net_radiative_flux
+      revision: '1'
+    kind: equation
+    role: Radiative sign and component convention
+    quantities:
+      F_rad: F_rad
+      F_up: F_up
+      F_down: F_down
+      F_direct: F_direct
+  - id: exojax.rce.log_gradient.relation.flux_balance
+    equation:
+      id: planetlib.atmosphere.rce.flux_balance
+      revision: '1'
+    kind: equation
+    role: Interior steady energy balance
+    quantities:
+      F_rad: F_rad
+      F_conv: F_conv
+      F_int: F_int
+  - id: exojax.rce.log_gradient.relation.complementarity
+    equation:
+      id: planetlib.atmosphere.rce.complementarity
+      revision: '1'
+    kind: constraint
+    role: Interior convective admissibility
+    quantities:
+      F_conv: F_conv
+      g: g_T
+  - id: exojax.rce.log_gradient.relation.top_convection
+    equation:
+      id: planetlib.atmosphere.rce.top_convection
+      revision: '1'
+    kind: equation
+    role: Top boundary condition
+    quantities:
+      F_conv_top: F_conv_top
+  - id: exojax.rce.log_gradient.relation.top_balance
+    equation:
+      id: planetlib.atmosphere.rce.flux_balance
+      revision: '1'
+    kind: equation
+    role: Top steady energy balance
+    quantities:
+      F_rad: F_rad_top
+      F_conv: F_conv_top
+      F_int: F_int
+  - id: exojax.rce.log_gradient.relation.gradient_excess
+    equation:
+      id: planetlib.atmosphere.rce.gradient_excess
+      revision: '1'
+    kind: equation
+    role: Selected finite gradient criterion
+    quantities:
+      g_T: g_T
+      T_upper: T_upper
+      T_lower: T_lower
+      P_upper: P_upper
+      P_lower: P_lower
+      nabla_neutral: nabla_neutral
+- id: exojax.rce.entropy_stability
+  revision: '1'
+  description: Provider selection of the mass-specific-entropy stability criterion
+    in the common RCE equations.
+  scope: One selected center-to-center or last-center-to-bottom connection and the
+    separate top flux condition. Repeat this component with the provider grid topology.
+    The residual and complementarity relation use g_s explicitly; no identity between
+    different stability criteria is assumed. Radiation, chemistry, entropy or the
+    neutral gradient and their temperature/parameter dependencies remain caller-supplied.
+    The graph states the chosen balance and residual composition; it is not a complete
+    radiative/thermodynamic closure, a solver algorithm or an existence, convergence
+    or smoothness certificate.
+  quantities:
+    F_rad:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.F_rad
+        revision: '1'
+      role: derived
+    F_rad_top:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.F_rad_top
+        revision: '1'
+      role: input
+    F_int:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.F_int
+        revision: '1'
+      role: parameter
+    m:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.m
+        revision: '1'
+      role: parameter
+    flux_scale:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.flux_scale
+        revision: '1'
+      role: parameter
+    stability_scale:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.stability_scale
+        revision: '1'
+      role: parameter
+    r:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.r
+        revision: '1'
+      role: derived
+    r_top:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.r_top
+        revision: '1'
+      role: derived
+    F_conv:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.F_conv
+        revision: '1'
+      role: unknown
+    F_up:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.F_up
+        revision: '1'
+      role: input
+    F_down:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.F_down
+        revision: '1'
+      role: input
+    F_direct:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.F_direct
+        revision: '1'
+      role: input
+    F_conv_top:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.F_conv_top
+        revision: '1'
+      role: unknown
+    g_s:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.g_s
+        revision: '1'
+      role: derived
+    s_upper:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.s_upper
+        revision: '1'
+      role: input
+    s_lower:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.s_lower
+        revision: '1'
+      role: input
+    s_ref:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.s_ref
+        revision: '1'
+      role: parameter
+    P_upper:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.P_upper
+        revision: '1'
+      role: input
+    P_lower:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.P_lower
+        revision: '1'
+      role: input
+  relations:
+  - id: exojax.rce.entropy_stability.relation.fixed_mask_residual
+    equation:
+      id: planetlib.atmosphere.rce.fixed_mask_residual
+      revision: '1'
+    kind: equation
+    role: Interior fixed-mask residual
+    quantities:
+      r: r
+      m: m
+      g: g_s
+      stability_scale: stability_scale
+      F_rad: F_rad
+      F_int: F_int
+      flux_scale: flux_scale
+  - id: exojax.rce.entropy_stability.relation.top_residual
+    equation:
+      id: planetlib.atmosphere.rce.top_residual
+      revision: '1'
+    kind: equation
+    role: Top radiative residual
+    quantities:
+      r_top: r_top
+      F_rad_top: F_rad_top
+      F_int: F_int
+      flux_scale: flux_scale
+  - id: exojax.rce.entropy_stability.relation.convective_flux_recovery
+    equation:
+      id: planetlib.atmosphere.rce.convective_flux_recovery
+      revision: '1'
+    kind: equation
+    role: Candidate convective flux, before admissibility
+    quantities:
+      F_conv: F_conv
+      m: m
+      F_int: F_int
+      F_rad: F_rad
+  - id: exojax.rce.entropy_stability.relation.net_radiative_flux
+    equation:
+      id: planetlib.atmosphere.rce.net_radiative_flux
+      revision: '1'
+    kind: equation
+    role: Radiative sign and component convention
+    quantities:
+      F_rad: F_rad
+      F_up: F_up
+      F_down: F_down
+      F_direct: F_direct
+  - id: exojax.rce.entropy_stability.relation.flux_balance
+    equation:
+      id: planetlib.atmosphere.rce.flux_balance
+      revision: '1'
+    kind: equation
+    role: Interior steady energy balance
+    quantities:
+      F_rad: F_rad
+      F_conv: F_conv
+      F_int: F_int
+  - id: exojax.rce.entropy_stability.relation.complementarity
+    equation:
+      id: planetlib.atmosphere.rce.complementarity
+      revision: '1'
+    kind: constraint
+    role: Interior convective admissibility
+    quantities:
+      F_conv: F_conv
+      g: g_s
+  - id: exojax.rce.entropy_stability.relation.top_convection
+    equation:
+      id: planetlib.atmosphere.rce.top_convection
+      revision: '1'
+    kind: equation
+    role: Top boundary condition
+    quantities:
+      F_conv_top: F_conv_top
+  - id: exojax.rce.entropy_stability.relation.top_balance
+    equation:
+      id: planetlib.atmosphere.rce.flux_balance
+      revision: '1'
+    kind: equation
+    role: Top steady energy balance
+    quantities:
+      F_rad: F_rad_top
+      F_conv: F_conv_top
+      F_int: F_int
+  - id: exojax.rce.entropy_stability.relation.entropy_excess
+    equation:
+      id: planetlib.atmosphere.rce.entropy_excess
+      revision: '1'
+    kind: equation
+    role: Selected finite entropy criterion
+    quantities:
+      g_s: g_s
+      s_upper: s_upper
+      s_lower: s_lower
+      s_ref: s_ref
+      P_upper: P_upper
+      P_lower: P_lower
+- id: planetlib.atmosphere.rce.balance
+  revision: '1'
+  description: Open steady RCE balance and admissibility.
+  scope: One interior connection plus the distinct top boundary of an N-layer plane-parallel
+    column. There are N center temperatures and one bottom temperature, N connections
+    and N+1 interfaces. Connection k uses convective flux at interface k+1. Radiation,
+    the instability criterion, chemistry, geometry, opacity and the lower boundary
+    are externally supplied; the graph does not establish existence, uniqueness, convergence
+    or applicability.
+  quantities:
+    F_up:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.F_up
+        revision: '1'
+      role: input
+    F_down:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.F_down
+        revision: '1'
+      role: input
+    F_direct:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.F_direct
+        revision: '1'
+      role: input
+    g:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.g
+        revision: '1'
+      role: input
+    F_rad_top:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.F_rad_top
+        revision: '1'
+      role: input
+    F_int:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.F_int
+        revision: '1'
+      role: parameter
+    F_rad:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.F_rad
+        revision: '1'
+      role: derived
+    F_conv:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.F_conv
+        revision: '1'
+      role: unknown
+    F_conv_top:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.F_conv_top
+        revision: '1'
+      role: unknown
+  relations:
+  - id: planetlib.atmosphere.rce.relation.net_radiative_flux
+    equation:
+      id: planetlib.atmosphere.rce.net_radiative_flux
+      revision: '1'
+    kind: equation
+    role: Radiative sign and component convention
+    quantities:
+      F_rad: F_rad
+      F_up: F_up
+      F_down: F_down
+      F_direct: F_direct
+  - id: planetlib.atmosphere.rce.relation.flux_balance
+    equation:
+      id: planetlib.atmosphere.rce.flux_balance
+      revision: '1'
+    kind: equation
+    role: Interior steady energy balance
+    quantities:
+      F_rad: F_rad
+      F_conv: F_conv
+      F_int: F_int
+  - id: planetlib.atmosphere.rce.relation.complementarity
+    equation:
+      id: planetlib.atmosphere.rce.complementarity
+      revision: '1'
+    kind: constraint
+    role: Interior convective admissibility
+    quantities:
+      F_conv: F_conv
+      g: g
+  - id: planetlib.atmosphere.rce.relation.top_convection
+    equation:
+      id: planetlib.atmosphere.rce.top_convection
+      revision: '1'
+    kind: equation
+    role: Top boundary condition
+    quantities:
+      F_conv_top: F_conv_top
+  - id: planetlib.atmosphere.rce.relation.top_balance
+    equation:
+      id: planetlib.atmosphere.rce.flux_balance
+      revision: '1'
+    kind: equation
+    role: Top steady energy balance
+    quantities:
+      F_rad: F_rad_top
+      F_conv: F_conv_top
+      F_int: F_int
+- id: planetlib.atmosphere.rce.log_gradient
+  revision: '1'
+  description: Supplied-neutral-gradient stability variant.
+  scope: One finite pressure connection. This partial model defines g_T; an adopter
+    must explicitly select it as the instability excess in an RCE balance or residual
+    model. It is not identified with the entropy variant.
+  quantities:
+    g_T:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.g_T
+        revision: '1'
+      role: derived
+    T_upper:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.T_upper
+        revision: '1'
+      role: input
+    T_lower:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.T_lower
+        revision: '1'
+      role: input
+    P_upper:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.P_upper
+        revision: '1'
+      role: input
+    P_lower:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.P_lower
+        revision: '1'
+      role: input
+    nabla_neutral:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.nabla_neutral
+        revision: '1'
+      role: input
+  relations:
+  - id: planetlib.atmosphere.rce.relation.gradient_excess
+    equation:
+      id: planetlib.atmosphere.rce.gradient_excess
+      revision: '1'
+    kind: equation
+    role: Selected finite gradient criterion
+    quantities:
+      g_T: g_T
+      T_upper: T_upper
+      T_lower: T_lower
+      P_upper: P_upper
+      P_lower: P_lower
+      nabla_neutral: nabla_neutral
+- id: planetlib.atmosphere.rce.entropy
+  revision: '1'
+  description: Supplied mass-specific entropy stability variant.
+  scope: One finite pressure connection with the same conserved material mixture.
+    This partial model defines g_s; an adopter must explicitly select it as the instability
+    excess. Entropy values and the validity of this buoyancy criterion are externally
+    supplied.
+  quantities:
+    g_s:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.g_s
+        revision: '1'
+      role: derived
+    s_upper:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.s_upper
+        revision: '1'
+      role: input
+    s_lower:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.s_lower
+        revision: '1'
+      role: input
+    s_ref:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.s_ref
+        revision: '1'
+      role: parameter
+    P_upper:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.P_upper
+        revision: '1'
+      role: input
+    P_lower:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.P_lower
+        revision: '1'
+      role: input
+  relations:
+  - id: planetlib.atmosphere.rce.relation.entropy_excess
+    equation:
+      id: planetlib.atmosphere.rce.entropy_excess
+      revision: '1'
+    kind: equation
+    role: Selected finite entropy criterion
+    quantities:
+      g_s: g_s
+      s_upper: s_upper
+      s_lower: s_lower
+      s_ref: s_ref
+      P_upper: P_upper
+      P_lower: P_lower
+- id: planetlib.atmosphere.rce.fixed_mask
+  revision: '1'
+  description: Reduced residual and candidate flux at a fixed mask.
+  scope: Residual construction at arbitrary trial states, with one interior connection
+    and the separate top row. The N+1 reduced residuals must vanish and the recovered
+    fluxes must pass the balance model inequalities for an equilibrium. Fixed masks
+    are not differentiated as continuous variables.
+  quantities:
+    F_rad:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.F_rad
+        revision: '1'
+      role: input
+    F_rad_top:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.F_rad_top
+        revision: '1'
+      role: input
+    g:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.g
+        revision: '1'
+      role: input
+    F_int:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.F_int
+        revision: '1'
+      role: parameter
+    m:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.m
+        revision: '1'
+      role: parameter
+    flux_scale:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.flux_scale
+        revision: '1'
+      role: parameter
+    stability_scale:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.stability_scale
+        revision: '1'
+      role: parameter
+    r:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.r
+        revision: '1'
+      role: derived
+    r_top:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.r_top
+        revision: '1'
+      role: derived
+    F_conv:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.F_conv
+        revision: '1'
+      role: derived
+  relations:
+  - id: planetlib.atmosphere.rce.relation.fixed_mask_residual
+    equation:
+      id: planetlib.atmosphere.rce.fixed_mask_residual
+      revision: '1'
+    kind: equation
+    role: Interior fixed-mask residual
+    quantities:
+      r: r
+      m: m
+      g: g
+      stability_scale: stability_scale
+      F_rad: F_rad
+      F_int: F_int
+      flux_scale: flux_scale
+  - id: planetlib.atmosphere.rce.relation.top_residual
+    equation:
+      id: planetlib.atmosphere.rce.top_residual
+      revision: '1'
+    kind: equation
+    role: Top radiative residual
+    quantities:
+      r_top: r_top
+      F_rad_top: F_rad_top
+      F_int: F_int
+      flux_scale: flux_scale
+  - id: planetlib.atmosphere.rce.relation.convective_flux_recovery
+    equation:
+      id: planetlib.atmosphere.rce.convective_flux_recovery
+      revision: '1'
+    kind: equation
+    role: Candidate convective flux, before admissibility
+    quantities:
+      F_conv: F_conv
+      m: m
+      F_int: F_int
+      F_rad: F_rad
+- id: planetlib.atmosphere.rce.implicit_sensitivity
+  revision: '1'
+  description: Local implicit tangent on a smooth fixed branch.
+  scope: A supplied, admitted N+1-dimensional reduced root with log-temperature coordinates
+    and dimensionless normalized parameters. The derivative matrices are external
+    inputs, not generated by this model. Singular roots, active-set transitions, opacity
+    kinks and failed primal solves are outside the stated derivative domain.
+  quantities:
+    i:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.i
+        revision: '1'
+      role: coordinate
+    j:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.j
+        revision: '1'
+      role: coordinate
+    a:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.a
+        revision: '1'
+      role: coordinate
+    N:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.N
+        revision: '1'
+      role: parameter
+    A:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.A
+        revision: '1'
+      role: input
+    B:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.B
+        revision: '1'
+      role: input
+    D:
+      quantity:
+        id: planetlib.atmosphere.rce.quantity.D
+        revision: '1'
+      role: unknown
+  relations:
+  - id: planetlib.atmosphere.rce.relation.implicit_tangent
+    equation:
+      id: planetlib.atmosphere.rce.implicit_tangent
+      revision: '1'
+    kind: equation
+    role: Fixed-branch implicit response
+    quantities:
+      A: A
+      B: B
+      D: D
+      i: i
+      j: j
+      a: a
+      N: N
