@@ -123,6 +123,8 @@ MCEG's coverage exit code 1 includes both known gaps and new breakages. The
 local policy test compares native issue identities with a reviewed baseline;
 it does not accept every exit code 1. Changes to reviewed files, missing
 symbols, broken contracts and additional unreviewed files require attention.
+The comparison ignores the unreviewed-file entry for the editable build's
+`src/exojax/ExoJAX_version.py` only when it has the vcs-versioning header.
 The baseline comparison is local policy because MCEG does not provide it.
 Inspect inventory scope reductions and removed variants explicitly: a file
 hash cannot discover a scientific option omitted from an authored inventory.
