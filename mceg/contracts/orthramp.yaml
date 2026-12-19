@@ -2,12 +2,13 @@ schema_version: '0.6'
 model:
   id: exojax.retrieval.orthramp
   name: OrthRAMP (Orthogonal Residual Analysis for Model Proposals)
-  description: Project whitened residuals and candidate responses onto the fitted model's normal space. Rank individual extensions by the predicted reduction in chi-square after a local refit.
+  description: Rank individual model extensions by predicted chi-square reduction and select diagnostic windows by projected response power.
   implementation: &implementation
     repository: https://github.com/HajimeKawahara/exojax
-    revision: f6d2da3512c33d7102d1940e33bf79d059d41ca4
+    revision: 5cf3870a1f34d722eb991bb62efe7f6dacc1d6a4
     entry_points:
     - src/exojax/utils/information.py:orthramp
+    - src/exojax/utils/orthramp_windows.py:select_orthramp_windows
     - examples/luh16_orthramp.py:search
 assumptions:
 - statement: Fixed Gaussian errors, a local linearization and unconstrained baseline parameters. Each candidate has an independent trial at zero amplitude.
@@ -19,6 +20,8 @@ limitations:
   evidence: [exojax.orthramp.scan]
 - statement: The ion screen tests photospheric absorption with a solar element budget. It omits nonthermal excitation and separate hot layers.
   evidence: [exojax.orthramp.ion_run]
+- statement: Window ranking uses a fixed reference and diagonal errors. Local calibration can remove real broad features. This spectrum was already used to propose the candidates.
+  evidence: [exojax.orthramp.window_run]
 domains:
 - kind: numerical_evaluation
   status: documented
@@ -30,9 +33,29 @@ domains:
   conditions: [CPU float64, fixed pixel errors, HF fitted in the baseline]
   description: Search 3989 CRIRES pixels for additional absorption and evaluate guarded wavelength predictions.
   evidence: [exojax.orthramp.scan, exojax.orthramp.ion_run]
+- kind: numerical_evaluation
+  status: documented
+  conditions: [fixed model response, three disjoint guarded windows per gas]
+  description: Predict withheld HF and ExoMolHR NH3 line shapes in Luhman 16B.
+  evidence: [exojax.orthramp.window_run]
 subjects:
-- id: exojax.orthramp.source
+- id: exojax.orthramp.window_source
   implementation: *implementation
+  selected_files:
+    src/exojax/utils/information.py: 2b7fc7572ce584226ccad4e4e70a2518e1abc8e2b6f2ded048e082d2f11adcaf
+    src/exojax/utils/orthramp_windows.py: 4f1a7732be420815b55538d9581110d1ecfbd7987468a529b52558ef9eab770d
+    tests/unittests/utils/test_orthramp_windows.py: 0d14b15368624fe83b5e3fdb7d5a4dfdfa5a2c34c4635191c03e180823c5a558
+    documents/figures/orthramp_luhman16b_windows.py: df7c0cb33bac50a3f4fbef2ed47eb854a341766289b98575f5d712a5a4f72bb7
+    examples/luhman16b_spectra.csv: 838006cc0d8376eae24c6e8be8efd9eccf0292d5e9a7cf87ef360a1d707d0616
+    examples/parameters.dat: 15118c0e9aeab4d9705d0d27c1b5dfbd8e41769709f2dc4d9485fe70ee1828cb
+    examples/tarr.dat: 959f21888f76aa66a4c3a8897e9e7eb437b4dd48ed969c317e5070720c8cf646
+- id: exojax.orthramp.source
+  implementation:
+    repository: https://github.com/HajimeKawahara/exojax
+    revision: f6d2da3512c33d7102d1940e33bf79d059d41ca4
+    entry_points:
+    - src/exojax/utils/information.py:orthramp
+    - examples/luh16_orthramp.py:search
   selected_files:
     src/exojax/utils/information.py: 2b7fc7572ce584226ccad4e4e70a2518e1abc8e2b6f2ded048e082d2f11adcaf
     tests/unittests/utils/test_information.py: 458afa6b5e445315e36f48e0a43b7f279997998bc099f682614f141d08f70220
@@ -73,7 +96,19 @@ contexts:
     candidates: 46 positive atomic ion species from VALD, each tested separately
     abundance: Zero to one solar inventory of the element assigned to the trial ion
     sensitivity: Saha populations for the 38 singly and doubly ionized species
+- id: exojax.orthramp.luh16b_windows
+  scope: Rank windows separately for HF and ExoMolHR NH3 without the flux residual.
+  settings:
+    half_width_A: 5
+    guard_A: 3
+    candidate_windows: 672
+    local_modes: continuum level, slope, curvature and RV derivative
 claims:
+- id: exojax.orthramp.window_gains
+  revision: '1'
+  kind: numerical_verification
+  statement: Projected held-out gain is positive in all three HF windows and two of three NH3 windows.
+  scope: The recorded reference responses, masks and two pairs of nonlinear fits.
 - id: exojax.normal.ranking
   revision: '1'
   kind: numerical_verification
@@ -196,6 +231,29 @@ evidence:
     location: mceg/evidence/orthramp/ions.txt
     inspection: inspected
     note: The two tables record the projected gains and the nearest lines to previously selected residuals.
+- id: exojax.orthramp.window_run
+  kind: numerical_test
+  subject: exojax.orthramp.window_source
+  context: exojax.orthramp.luh16b_windows
+  summary: Rank reference responses and compare held-out models after a common local projection.
+  sources:
+  - mceg/evidence/orthramp/windows.txt
+  - mceg/evidence/orthramp/window_models.npz
+  - mceg/evidence/orthramp/diagnostic_windows.csv
+  scope: Selection and prediction checks from saved transfer outputs.
+  result: passed
+  artifacts:
+  - source: mceg/evidence/orthramp/windows.txt
+    sha256: 93c72257f00194e90c8d55a166344b61b27867638e73238b44d03a61e2f5cf40
+  - source: mceg/evidence/orthramp/window_models.npz
+    sha256: a8749261c888d73c703f20c494bb7e7a6953cea79b8b427f8df2f6366a935df1
+  - source: mceg/evidence/orthramp/diagnostic_windows.csv
+    sha256: b436151577f36574f70c600f85bb2c1b6de0e52c3b7a0918b936328396292841
+  provenance:
+    role: primary
+    location: mceg/evidence/orthramp/windows.txt
+    inspection: inspected
+    note: The archive contains reference responses and predictions for the three simultaneous holdouts per species. The plotting script verifies the scores and gains.
 assessments:
 - id: exojax.normal.comparison
   kind: evidence_support
@@ -258,3 +316,18 @@ assessments:
   reasons:
   - Ce III led with 0.021949 before and 0.040777 after NH3. Direct refits at this cap gave 0.021932 and 0.040756.
   - The gains depend on the assumed widths and calibration modes. The separate thermal ionization check gave even smaller gains.
+- id: exojax.orthramp.windows
+  kind: evidence_support
+  origin: reviewed
+  claim: exojax.orthramp.window_gains
+  claim_revision: '1'
+  subject: exojax.orthramp.window_source
+  context: exojax.orthramp.luh16b_windows
+  method:
+    id: exojax.orthramp.projected_windows
+    revision: '1'
+    description: Withhold three windows and guards together and compare the projected prediction errors in rank order.
+  evidence: [exojax.orthramp.window_run]
+  status: supported
+  reasons:
+  - HF gains were 1349.5, 267.5 and 217.4. NH3 gains were 39.0, 163.0 and -20.5. Signs were stable across the three evaluation widths.

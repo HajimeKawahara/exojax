@@ -83,6 +83,10 @@ It records how local calibration affects the [window predictions](evidence/orthr
 Check this assessment with
 `mceg check mceg/contracts/orthramp.yaml --assessment exojax.orthramp.screen --root .`.
 
+The [window selection test](evidence/orthramp/windows.txt) ranks fixed
+reference responses before evaluating the [held-out gains](evidence/orthramp/diagnostic_windows.csv).
+Run `mceg check mceg/contracts/orthramp.yaml --assessment exojax.orthramp.windows --root .`.
+
 The [ion screen](evidence/orthramp/ions.txt) compares [46 positive atomic ions](evidence/orthramp/ion_scores.csv)
 before and after adding ammonia, with a separate thermal ionization check.
 Run `mceg check mceg/contracts/orthramp.yaml --assessment exojax.orthramp.ions --root .`.

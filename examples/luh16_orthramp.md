@@ -66,6 +66,54 @@ the [two gains](../mceg/evidence/orthramp/shapes.csv) change from +350.5 to
 feature gives better support from its shape. This projection can also remove
 real broad absorption.
 
+## Where would HF or NH₃ be easiest to distinguish?
+
+The two windows above had large residuals. We can also choose wavelengths
+using only the model and the pixel errors. This lets us test predictions
+even where a candidate might make the fit worse.
+
+At a fixed reference atmosphere, take one whitened normal response
+$g_\perp$ from OrthRAMP. Within each window $W$, project out the local
+calibration modes and rank by the squared norm that remains,
+
+$$I(W) = \left\|P_W^\perp (g_\perp)_W\right\|^2.$$
+
+The score measures sensitivity to the candidate in inverse squared amplitude
+units. Compare windows for one molecule at a time. The following example
+allows a quadratic continuum and a velocity shift in each window.
+
+```python
+import numpy as np
+from exojax.utils.information import orthramp
+from exojax.utils.orthramp_windows import select_orthramp_windows
+
+# Evaluate all derivatives at the reference model, with the candidate absent.
+stats = orthramp(np.zeros_like(wave), jacobian, responses, sigma)
+t = (wave - wave.mean()) / np.ptp(wave)
+modes = np.column_stack([baseline, baseline * t, baseline * t**2, dflux_drv])
+centers, information = select_orthramp_windows(
+    wave, stats["normal_responses"][:, 0], np.arange(22880, 23454, 0.5),
+    half_width=5, guard=3, count=3, max_gap=0.2, nuisance=modes / sigma[:, None],
+)
+```
+
+The selector considers 672 fully sampled 10 Å windows per molecule and
+greedily keeps three with disjoint 3 Å guards. For each row below, we
+exclude all three windows and guards together and refit both models on the
+remaining wavelengths. The HF test starts with CO, H₂O and CH₄. The NH₃
+test includes HF in the baseline and uses the **ExoMolHR** ammonia template.
+
+![Observed and predicted absorption patterns in the three windows selected for each gas](../documents/figures/orthramp_luhman16b_windows.png)
+
+Dots show the baseline minus the observed flux. The curve shows the
+baseline minus the extended model. Both use the same local projection
+and pixel errors. The [projected gains](../mceg/evidence/orthramp/diagnostic_windows.csv)
+measure how well the prediction matches the dots. HF improves all three
+windows. NH₃ improves the first two, most strongly near 23,385 Å (+163.0),
+and worsens the third near 23,203 Å (−20.5). The signs persist at 8 and
+12 Å with the same fits. A high rank makes a window useful for testing
+the molecule even when the observation disagrees.
+
 ## What changed the ranking?
 
 * **Available material.** After fitting NH₃, an unrestricted Cr III template
@@ -94,8 +142,8 @@ gain = a * (2 * stats["score"] - a * stats["q"])
 ```
 
 The temperature profile, gravity and bulk composition were fixed. The main
-fits assume independent errors. The candidate and diagnostic windows were
-chosen after examining the spectrum, so these checks guide model selection
+fits assume independent errors. The candidate search and the prediction
+tests use the same spectrum, so these checks guide model selection
 and cannot establish detection significance. [Ishikawa et al. (2025, §4.2.5)](https://academic.oup.com/mnras/article/539/2/1088/8096645)
 previously reported NH₃ in IGRINS data.
 
@@ -108,6 +156,15 @@ regenerates both figures without any opacity downloads.
 
 ```sh
 python documents/figures/orthramp_luhman16b.py
+```
+
+To repeat the model-based selection and verify the 18 projected gains at
+three widths, use the checkout with NumPy and Matplotlib. This reads the
+[saved responses and predictions](../mceg/evidence/orthramp/windows.txt)
+and regenerates the six panels without recomputing the opacities.
+
+```sh
+PYTHONPATH=src python documents/figures/orthramp_luhman16b_windows.py
 ```
 
 To run the HF comparison, follow the cache, CIA and HITRAN CO₂ instructions

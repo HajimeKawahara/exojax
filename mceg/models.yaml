@@ -332,6 +332,10 @@ files:
     sha256: 2b7fc7572ce584226ccad4e4e70a2518e1abc8e2b6f2ded048e082d2f11adcaf
     role: model
     note: The OrthRAMP contract covers one-at-a-time profile scores. The separate Gaussian posterior forecast is outside this review.
+  src/exojax/utils/orthramp_windows.py:
+    sha256: 4f1a7732be420815b55538d9581110d1ecfbd7987468a529b52558ef9eab770d
+    role: model
+    note: Select disjoint spectral windows by projected response power at fixed reference parameters.
   src/exojax/__init__.py:
     sha256: f8bef220648b129cd61146b0df2a0262e1ae82b0a3be3d454b4e26a41dadb303
     role: support
@@ -348,10 +352,12 @@ files:
       coefficient encoding, constants and evaluation conventions; does not evaluate opacity or establish scientific accuracy.
 models:
 - id: exojax.retrieval.orthramp
-  description: OrthRAMP predicts local chi-square improvements for single new amplitudes under fixed noise and an unconstrained baseline.
+  description: OrthRAMP predicts local chi-square improvements under fixed noise and selects diagnostic windows by projected response power.
   bindings:
   - path: src/exojax/utils/information.py
     symbol: orthramp
+  - path: src/exojax/utils/orthramp_windows.py
+    symbol: select_orthramp_windows
   contracts:
   - path: mceg/contracts/orthramp.yaml
     model_id: exojax.retrieval.orthramp
