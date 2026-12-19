@@ -184,6 +184,7 @@ evidence:
   - mceg/evidence/orthramp/shapes.csv
   - mceg/evidence/orthramp/metal_matches.csv
   - mceg/evidence/orthramp/nh3_windows.csv
+  - mceg/evidence/orthramp/after_nh3.csv
   scope: External opacities and local analysis scripts using the pinned OrthRAMP implementation and observations.
   result: passed
   artifacts:
@@ -197,6 +198,8 @@ evidence:
     sha256: 751d932d67eeef182f018fc6f63cc9003ff94fd33f1342ab8f37560ea2522885
   - source: mceg/evidence/orthramp/nh3_windows.csv
     sha256: ec2d8b43a413b1f67b290021f7e26145439c8b685a7ba62fcc7227c6cbd70944
+  - source: mceg/evidence/orthramp/after_nh3.csv
+    sha256: cd2cb741e0af6a2ac7d47385bd6d42719532794f069876f4b014ed45f6b4b6f1
   provenance:
     role: primary
     location: mceg/evidence/orthramp/scan.txt
@@ -205,6 +208,9 @@ evidence:
       The record includes screen scores, fit results and checks of window shapes.
       The NH3 window table retains both normalized flux predictions at the
       172 test pixels from the joint holdout described in scan.txt.
+      The after_nh3 table combines the seven solar-capped refits from second.csv
+      with the test gains from second_folds.csv in the local scan archive.
+      Only CH4_alt and HITRAN 13CH4 have five-fold predictions.
       The metal table lists the nearest neutral metal transition within 2.1 Angstrom
       after shifting VALD wavelengths by the fitted RV of 25.51294 km/s.
       The 1300 K Boltzmann factors illustrate excitation only. The screen uses
@@ -253,7 +259,12 @@ evidence:
     role: primary
     location: mceg/evidence/orthramp/windows.txt
     inspection: inspected
-    note: The archive contains reference responses and predictions for the three simultaneous holdouts per species. The plotting script verifies the scores and gains.
+    note: >-
+      The archive contains reference responses and predictions for the three
+      simultaneous holdouts per species. The updated plot subtracts the baseline
+      from both fluxes. Reversing both signs preserves every squared error.
+      Percentage reductions equal 100 times the recorded gain divided by the
+      projected baseline chi-square.
 assessments:
 - id: exojax.normal.comparison
   kind: evidence_support

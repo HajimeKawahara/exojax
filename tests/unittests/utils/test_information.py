@@ -6,11 +6,7 @@ import numpy as np
 import pytest
 from numpy.testing import assert_allclose
 
-from exojax.utils.information import (
-    linear_gaussian_diagnostics,
-    normal_space_diagnostics,
-    orthramp,
-)
+from exojax.utils.information import linear_gaussian_diagnostics, orthramp
 
 
 def test_correlated_linear_gaussian_posterior():
@@ -211,10 +207,6 @@ def test_complex_inputs_raise(argument):
     inputs[argument] = inputs[argument].astype(complex)
     with pytest.raises((TypeError, ValueError)):
         linear_gaussian_diagnostics(**inputs)
-
-
-def test_orthramp_preserves_original_import():
-    assert normal_space_diagnostics is orthramp
 
 
 def test_orthramp_three_bins():

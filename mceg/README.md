@@ -74,22 +74,26 @@ The original name `normal_space_diagnostics` remains an alias.
 The [OrthRAMP run](evidence/orthramp/run.txt) and the
 [original run](evidence/normal_space/run.txt) share a claim and observing
 context. Each assessment retains its own implementation revision and evidence.
-Check the current comparison with
-`mceg check mceg/contracts/orthramp.yaml --assessment exojax.orthramp.comparison --root .`.
 
 The [additional absorption screen](evidence/orthramp/scan.txt) fits HF in the
 baseline and compares [65 templates](evidence/orthramp/candidates.csv).
 It records how local calibration affects the [window predictions](evidence/orthramp/shapes.csv).
-Check this assessment with
-`mceg check mceg/contracts/orthramp.yaml --assessment exojax.orthramp.screen --root .`.
+The [candidate tables](../examples/luh16_orthramp_candidates.md) compare the
+scores with [seven further refits](evidence/orthramp/after_nh3.csv).
 
 The [window selection test](evidence/orthramp/windows.txt) ranks fixed
 reference responses before evaluating the [held-out gains](evidence/orthramp/diagnostic_windows.csv).
-Run `mceg check mceg/contracts/orthramp.yaml --assessment exojax.orthramp.windows --root .`.
 
 The [ion screen](evidence/orthramp/ions.txt) compares [46 positive atomic ions](evidence/orthramp/ion_scores.csv)
 before and after adding ammonia, with a separate thermal ionization check.
-Run `mceg check mceg/contracts/orthramp.yaml --assessment exojax.orthramp.ions --root .`.
+
+To check all five OrthRAMP assessments, run the following in the pinned MCEG
+environment. The tests restore each recorded revision of the example, tests
+and plotting code, then check the evidence files in the current checkout.
+
+```sh
+python -m pytest -q --confcutdir=tests/mceg_metadata tests/mceg_metadata/test_records.py -k orthramp
+```
 
 The current build uses Planetlib
 [`20c0a3936cc6c1ad790945b936c1ef3ad74af31e`](https://github.com/HajimeKawahara/planetlib/tree/20c0a3936cc6c1ad790945b936c1ef3ad74af31e),

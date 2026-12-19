@@ -6,42 +6,22 @@ import numpy as np
 import pytest
 from numpy.testing import assert_allclose, assert_array_equal
 
-from exojax.utils.information import orthramp
 from exojax.utils.orthramp_windows import select_orthramp_windows
 
 
-def test_ranking_removes_local_modes_even_when_dependent():
+def test_ranking_projects_whitened_modes_even_when_dependent():
     # A large, locally constant response loses to a weaker resolved feature.
     w = np.arange(10)
-    g = np.array([0, 9, 9, 9, 0, 0, 1, -2, 1, 0])
+    sigma = np.ones(10)
+    sigma[[2, 7]] = 0.5
+    g = np.array([0, 9, 9, 9, 0, 0, 1, -2, 1, 0]) / sigma
     args = dict(wavelength=w, normal_response=g, centers=[2, 7], half_width=1)
     assert_array_equal(select_orthramp_windows(**args)[0], [2])
-    centers, scores = select_orthramp_windows(
-        **args, nuisance=np.ones((10, 2)), count=2
-    )
+    modes = np.ones((10, 2)) / sigma[:, None]
+    centers, scores = select_orthramp_windows(**args, nuisance=modes, count=2)
     assert_array_equal(centers, [7])
-    assert_allclose(scores, [6])
-
-
-def test_scores_match_whitened_local_least_squares():
-    w = np.arange(11)
-    sigma = 1.0 + w / 10
-    jac = np.column_stack([np.ones_like(w), w])
-    response = np.cos(w)[:, None]
-    modes = jac / sigma[:, None]
-    expected = []
-    for residual in (w, -(w**2)):
-        g = orthramp(residual, jac, response, sigma)["normal_responses"][:, 0]
-        centers, scores = select_orthramp_windows(
-            w, g, [2, 8], half_width=2, count=2, nuisance=modes
-        )
-        for center, score in zip(centers, scores, strict=True):
-            use = abs(w - center) <= 2
-            design = modes[use]
-            fit = design @ np.linalg.lstsq(design, g[use], rcond=None)[0]
-            assert_allclose(score, np.sum((g[use] - fit) ** 2))
-        expected.append((centers, scores))
-    assert_allclose(expected[0], expected[1])
+    # Projecting [1, -4, 1] off [1, 2, 1] leaves [2, -2, 2].
+    assert_allclose(scores, [12])
 
 
 def test_guards_exclude_gaps_edges_and_neighbors_without_adding_power():

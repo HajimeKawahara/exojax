@@ -45,7 +45,7 @@ def shapes(wave, flux, sigma, predictions, center, half_width):
     test, base, extended, rv = predictions[selected].T
     np.testing.assert_array_equal(test, x)
     modes = calibration(x, base, rv, sigma[use])
-    signals = np.column_stack([base - flux[use], base - extended]) / sigma[use, None]
+    signals = np.column_stack([flux[use] - base, extended - base]) / sigma[use, None]
     obs, model = (signals - modes @ np.linalg.lstsq(modes, signals, rcond=None)[0]).T
     gain = obs @ obs - (obs - model) @ (obs - model)
     return x, obs, model, gain
@@ -73,17 +73,24 @@ def main():
         }
         predictions = {gas: archive[f"{gas}_predictions"] for gas in choices}
 
-    fig, axes = plt.subplots(2, 3, figsize=(11.8, 6.2))
+    ink, without, with_gas = "#1b3149", "#bb501c", "#00796f"
+    fig, axes = plt.subplots(2, 3, figsize=(12, 7.5))
     fig.subplots_adjust(
-        left=0.087, right=0.975, top=0.79, bottom=0.13, wspace=0.18, hspace=0.54
+        left=0.084, right=0.977, top=0.743, bottom=0.156, wspace=0.20, hspace=0.53
     )
-    ink, accent = "#253951", "#008279"
     fig.text(
-        0.025,
-        0.938,
-        "Do the other wavelengths predict the absorption pattern?",
-        fontsize=17,
+        0.035,
+        0.931,
+        "Which model fits the Luhman 16B data better?",
+        fontsize=18,
         weight="bold",
+        color=ink,
+    )
+    fig.text(
+        0.036,
+        0.874,
+        "Compare both lines with the dots. A lower χ² means a closer match across the whole window.",
+        fontsize=12,
         color=ink,
     )
     for i, (gas, label) in enumerate([("HF", "HF"), ("NH3", "NH₃")]):
@@ -106,64 +113,65 @@ def main():
             x, obs, model, gain = profiles[10]
             np.testing.assert_equal(len(x), row["n_pixels"])
             print(f"{gas} rank {rank}, {c:.1f} Å, projected delta chi2 = {gain:+.1f}")
+            before = obs @ obs
+            change = abs(100 * gain / before)
+            direction = "lower" if gain > 0 else "higher"
             ax.set_title(
-                f"{label}   ·   Rank {rank}      Δχ² = {gain:+,.1f}",
-                size=11,
+                f"{label}   {c:,.1f} Å",
                 loc="left",
+                size=12,
                 weight="bold",
                 color=ink,
-                pad=7,
+                pad=10,
             )
-            ax.axhline(0, color="#90a1ad", lw=0.8)
-            ax.plot(x, obs, ".", color=ink, ms=4.7, alpha=0.85, label="CRIRES residual")
-            ax.plot(
-                x,
-                model,
-                color=accent,
-                lw=2.4,
-                label="Prediction from the remaining wavelengths",
+            ax.set_title(
+                f"χ² {change:.0f}% {direction}",
+                loc="right",
+                size=11,
+                weight="bold",
+                color=with_gas if gain > 0 else without,
+                pad=10,
             )
+            ax.axhline(
+                0, color=without, lw=2, ls="--", label="Without the molecule (baseline)"
+            )
+            ax.plot(x, model, color=with_gas, lw=2.5, label="With the molecule")
+            ax.plot(x, obs, ".", color=ink, ms=5, alpha=0.85, label="CRIRES data")
             ax.set_xlim(c - 5, c + 5)
             ax.set_xticks(int(c) + np.arange(-4, 5, 2))
             ax.ticklabel_format(style="plain", axis="x", useOffset=False)
-            ax.tick_params(colors=ink, labelsize=9, length=2.7)
+            ax.tick_params(colors=ink, labelsize=9.8, length=2.7)
             ax.yaxis.set_major_locator(MaxNLocator(5, integer=True))
-            ax.grid(axis="y", color="#e2eaf0", lw=0.7)
+            ax.grid(axis="y", color="#dfe6ef", lw=0.7)
             ax.set_axisbelow(True)
             ax.spines[["right", "top"]].set_visible(False)
-            for side in ("bottom", "left"):
-                ax.spines[side].set_color("#90a1ad")
+            ax.spines[["bottom", "left"]].set_color("#97a6b4")
     fig.legend(
         *axes[0, 0].get_legend_handles_labels(),
-        loc="upper left",
-        bbox_to_anchor=(0.01, 0.926),
-        ncol=2,
+        loc="upper center",
+        bbox_to_anchor=(0.52, 0.859),
+        ncol=3,
         frameon=False,
-        fontsize=11,
+        fontsize=12,
+        handlelength=2.8,
         labelcolor=ink,
-        markerscale=1.5,
+        markerscale=1.4,
+    )
+    fig.supylabel(
+        "Flux difference from baseline (σ)", x=0.014, y=0.455, fontsize=12, color=ink
     )
     fig.text(
-        0.022,
-        0.45,
-        "Projected absorption (pixel σ)",
-        fontsize=11,
+        0.53, 0.087, "Observed wavelength (Å)", fontsize=12, color=ink, ha="center"
+    )
+    fig.text(
+        0.5,
+        0.026,
+        "Each row uses fits outside all three windows. We removed local continuum and wavelength shifts from the comparison.",
+        fontsize=10.4,
         color=ink,
-        rotation=90,
-        va="center",
-    )
-    fig.text(
-        0.54, 0.058, "Observed wavelength (Å)", fontsize=11, color=ink, ha="center"
-    )
-    fig.text(
-        0.54,
-        0.012,
-        "Both models are fit outside all three windows in each row. Local continuum and wavelength shifts are projected out.",
-        color="#486078",
         ha="center",
-        fontsize=10,
     )
-    fig.savefig(Path(__file__).with_suffix(".png"), dpi=154)
+    fig.savefig(Path(__file__).with_suffix(".png"), dpi=150)
     plt.close(fig)
 
 

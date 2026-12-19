@@ -34,6 +34,8 @@ recovery of a known absorber.
 The [follow-up analysis](../mceg/evidence/orthramp/scan.txt) fits HF in the
 baseline and uses all 3,989 pixels. It screens 39 molecular templates,
 including isotopologues and alternative line lists, and 26 neutral elements.
+The [candidate tables](luh16_orthramp_candidates.md) compare these results
+with results for selected ions and seven further nonlinear fits.
 The last row below checks the leading candidate with individual Voigt
 profiles for 1,487 HITRAN lines.
 
@@ -103,16 +105,27 @@ exclude all three windows and guards together and refit both models on the
 remaining wavelengths. The HF test starts with CO, H₂O and CH₄. The NH₃
 test includes HF in the baseline and uses the **ExoMolHR** ammonia template.
 
-![Observed and predicted absorption patterns in the three windows selected for each gas](../documents/figures/orthramp_luhman16b_windows.png)
+**Compare the dots with both lines.** We subtract the model without the named
+molecule, so it appears as the dashed orange line at zero. The dark dots show
+the CRIRES data and the green line shows the prediction with the molecule,
+both relative to that baseline. A dip below zero means less flux than the
+baseline predicts. We divide by the pixel errors and remove the same local
+continuum and wavelength modes from both differences.
 
-Dots show the baseline minus the observed flux. The curve shows the
-baseline minus the extended model. Both use the same local projection
-and pixel errors. The [projected gains](../mceg/evidence/orthramp/diagnostic_windows.csv)
-measure how well the prediction matches the dots. HF improves all three
-windows. NH₃ improves the first two, most strongly near 23,385 Å (+163.0),
-and worsens the third near 23,203 Å (−20.5). The signs persist at 8 and
-12 Å with the same fits. A high rank makes a window useful for testing
-the molecule even when the observation disagrees.
+![HF lowers the projected chi-square by 84%, 60% and 66%. NH₃ lowers it by 22% and 24% and raises it by 9%.](../documents/figures/orthramp_luhman16b_windows.png)
+
+- **Top left.** Near 23,366 Å the dots dip below the orange line. The green
+  curve predicts that dip. Across the window, projected χ² drops from 1,601
+  to 252, an 84% reduction.
+- **Bottom right.** Near 23,201 Å the green curve predicts a dip that the
+  data largely lack. Across the window, χ² rises from 222 to 243, a 9%
+  increase.
+
+Within each row, predicted sensitivity decreases from left to right.
+The percentages compare projected χ² with and without the molecule.
+The [absolute gains](../mceg/evidence/orthramp/diagnostic_windows.csv)
+show the largest NH₃ improvement in the **second** window (+163.0).
+The direction of each change persists at 8 and 12 Å with the fits fixed.
 
 ## What changed the ranking?
 
