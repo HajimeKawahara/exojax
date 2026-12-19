@@ -235,13 +235,13 @@ def test_hydrogen_dissociation_entropy_matches_analytic_equilibrium():
         point = jnp.log(t)
         actual, cp_eq = jax.jvp(evaluate, (point,), (jnp.asarray(1.0),))
         expected, expected_cp = jax.jvp(reference, (point,), (jnp.asarray(1.0),))
-        assert actual == pytest.approx(expected, rel=1e-10)
-        assert cp_eq == pytest.approx(expected_cp, rel=1e-8)
+        assert actual == pytest.approx(float(expected), rel=1e-10)
+        assert cp_eq == pytest.approx(float(expected_cp), rel=1e-8)
         assert cp_eq > 0
-        assert jax.grad(evaluate)(point) == pytest.approx(cp_eq, rel=1e-10)
+        assert jax.grad(evaluate)(point) == pytest.approx(float(cp_eq), rel=1e-10)
         for step in (1e-3, 3e-4):
             difference = (evaluate(point + step) - evaluate(point - step)) / (2 * step)
-            assert cp_eq == pytest.approx(difference, rel=2e-5)
+            assert cp_eq == pytest.approx(float(difference), rel=2e-5)
 
 
 def test_entropy_adapter_preserves_dynamic_elements_and_first_derivatives(toy_model):
@@ -279,12 +279,12 @@ def test_entropy_adapter_preserves_dynamic_elements_and_first_derivatives(toy_mo
     objective = lambda p: run(p).specific_entropy.sum()
     _, tangent = jax.jvp(objective, (point,), (direction,))
     gradient = jax.jit(jax.grad(objective))(point)
-    assert tangent == pytest.approx(gradient @ direction, rel=1e-10)
+    assert tangent == pytest.approx(float(gradient @ direction), rel=1e-10)
     for step in (1e-3, 3e-4):
         difference = (
             objective(point + step * direction) - objective(point - step * direction)
         ) / (2 * step)
-        assert tangent == pytest.approx(difference, rel=1e-5)
+        assert tangent == pytest.approx(float(difference), rel=1e-5)
 
 
 def test_column_evaluator_shares_bottom_chemistry_and_guards_radiation(toy_model):
@@ -510,12 +510,12 @@ def test_full_standard_state_model_coverage_and_equilibrium_entropy_gradients():
     _, tangent = jax.jvp(objective, (point,), (direction,))
     gradient = jax.jit(jax.grad(objective))(point)
     assert np.all(np.isfinite(gradient))
-    assert tangent == pytest.approx(gradient @ direction, rel=1e-9)
+    assert tangent == pytest.approx(float(gradient @ direction), rel=1e-9)
     for step in (1e-3, 3e-4):
         difference = (
             objective(point + step * direction) - objective(point - step * direction)
         ) / (2 * step)
-        assert tangent == pytest.approx(difference, rel=1e-5)
+        assert tangent == pytest.approx(float(difference), rel=1e-5)
 
 
 def test_full_model_convective_rce_implicit_derivatives_and_guarded_likelihood():
@@ -561,14 +561,14 @@ def test_full_model_convective_rce_implicit_derivatives_and_guarded_likelihood()
     _, tangent = jax.jvp(objective, (point,), (direction,))
     gradient = jax.jit(jax.grad(objective))(point)
     assert np.all(np.isfinite(gradient))
-    assert tangent == pytest.approx(gradient @ direction, rel=1e-9)
+    assert tangent == pytest.approx(float(gradient @ direction), rel=1e-9)
     for step in (1e-3, 3e-4):
         plus, minus = solve(point + step * direction), solve(point - step * direction)
         assert plus.derivative_valid and minus.derivative_valid
         difference = (
             plus.state.bottom_temperature - minus.state.bottom_temperature
         ) / (2 * step)
-        assert tangent == pytest.approx(difference, rel=1e-5)
+        assert tangent == pytest.approx(float(difference), rel=1e-5)
     log_prob = implicit.make_rce_log_prob(
         solve,
         lambda state, p: -0.5 * ((state.bottom_temperature - 2900.0) / 100.0) ** 2,
