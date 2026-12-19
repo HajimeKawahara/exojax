@@ -1,0 +1,344 @@
+schema_version: '0.6'
+model:
+  id: exojax.retrieval.orthramp
+  name: OrthRAMP (Orthogonal Residual Analysis for Model Proposals)
+  description: Rank individual model extensions by predicted chi-square reduction and select diagnostic windows by projected response power.
+  implementation: &implementation
+    repository: https://github.com/HajimeKawahara/exojax
+    revision: 5cf3870a1f34d722eb991bb62efe7f6dacc1d6a4
+    entry_points:
+    - src/exojax/utils/information.py:orthramp
+    - src/exojax/utils/orthramp_windows.py:select_orthramp_windows
+    - examples/luh16_orthramp.py:search
+assumptions:
+- statement: Fixed Gaussian errors, a local linearization and unconstrained baseline parameters. Each candidate has an independent trial at zero amplitude.
+  evidence: [exojax.normal.note]
+limitations:
+- statement: The HF recovery example fixes T(P), gravity, bulk composition and limb darkening. It uses diagonal errors and a weak HITRAN CO2 control. The withheld feature was selected after exploring the full data. The scores do not measure detection significance or Bayesian evidence.
+  evidence: [exojax.normal.run, exojax.orthramp.run]
+- statement: The additional absorption screen uses a fixed atmosphere, approximate pressure widths and a limited set of lines. The candidates and windows were selected on this spectrum. Calibration can explain part of the improvement.
+  evidence: [exojax.orthramp.scan]
+- statement: The ion screen tests photospheric absorption with a solar element budget. It omits nonthermal excitation and separate hot layers.
+  evidence: [exojax.orthramp.ion_run]
+- statement: Window ranking uses a fixed reference and diagonal errors. Local calibration can remove real broad features. This spectrum was already used to propose the candidates.
+  evidence: [exojax.orthramp.window_run]
+domains:
+- kind: numerical_evaluation
+  status: documented
+  conditions: [CPU float64, fixed pixel errors, nonnegative candidate MMR in ppm by mass]
+  description: The bundled CRIRES spectrum with 3872 fitted pixels and 117 withheld pixels at 23360-23373 Angstrom.
+  evidence: [exojax.normal.run, exojax.orthramp.run]
+- kind: numerical_evaluation
+  status: documented
+  conditions: [CPU float64, fixed pixel errors, HF fitted in the baseline]
+  description: Search 3989 CRIRES pixels for additional absorption and evaluate guarded wavelength predictions.
+  evidence: [exojax.orthramp.scan, exojax.orthramp.ion_run]
+- kind: numerical_evaluation
+  status: documented
+  conditions: [fixed model response, three disjoint guarded windows per gas]
+  description: Predict withheld HF and ExoMolHR NH3 line shapes in Luhman 16B.
+  evidence: [exojax.orthramp.window_run]
+subjects:
+- id: exojax.orthramp.window_source
+  implementation: *implementation
+  selected_files:
+    src/exojax/utils/information.py: 2b7fc7572ce584226ccad4e4e70a2518e1abc8e2b6f2ded048e082d2f11adcaf
+    src/exojax/utils/orthramp_windows.py: 4f1a7732be420815b55538d9581110d1ecfbd7987468a529b52558ef9eab770d
+    tests/unittests/utils/test_orthramp_windows.py: 0d14b15368624fe83b5e3fdb7d5a4dfdfa5a2c34c4635191c03e180823c5a558
+    documents/figures/orthramp_luhman16b_windows.py: df7c0cb33bac50a3f4fbef2ed47eb854a341766289b98575f5d712a5a4f72bb7
+    examples/luhman16b_spectra.csv: 838006cc0d8376eae24c6e8be8efd9eccf0292d5e9a7cf87ef360a1d707d0616
+    examples/parameters.dat: 15118c0e9aeab4d9705d0d27c1b5dfbd8e41769709f2dc4d9485fe70ee1828cb
+    examples/tarr.dat: 959f21888f76aa66a4c3a8897e9e7eb437b4dd48ed969c317e5070720c8cf646
+- id: exojax.orthramp.source
+  implementation:
+    repository: https://github.com/HajimeKawahara/exojax
+    revision: f6d2da3512c33d7102d1940e33bf79d059d41ca4
+    entry_points:
+    - src/exojax/utils/information.py:orthramp
+    - examples/luh16_orthramp.py:search
+  selected_files:
+    src/exojax/utils/information.py: 2b7fc7572ce584226ccad4e4e70a2518e1abc8e2b6f2ded048e082d2f11adcaf
+    tests/unittests/utils/test_information.py: 458afa6b5e445315e36f48e0a43b7f279997998bc099f682614f141d08f70220
+    examples/luh16_orthramp.py: c873d72a65513bb030aa3959d2b9d2c08a062882eeec94e34b04af4a25759a61
+    examples/luhman16b_spectra.csv: 838006cc0d8376eae24c6e8be8efd9eccf0292d5e9a7cf87ef360a1d707d0616
+    examples/parameters.dat: 15118c0e9aeab4d9705d0d27c1b5dfbd8e41769709f2dc4d9485fe70ee1828cb
+    examples/tarr.dat: 959f21888f76aa66a4c3a8897e9e7eb437b4dd48ed969c317e5070720c8cf646
+- id: exojax.normal.source
+  implementation:
+    repository: https://github.com/HajimeKawahara/exojax
+    revision: 1d37b4ef6d35a324fa70161fed59ec0e3b96d261
+    entry_points:
+    - src/exojax/utils/information.py:normal_space_diagnostics
+    - examples/luh16_normal_space.py:search
+  selected_files:
+    src/exojax/utils/information.py: ec1feea4d8f7081c1afa6e405d7baa9f683fda51844bdd46546e901a01852870
+    tests/unittests/utils/test_information.py: 985e184db6e80db9c5a3307f044dc422bf7e7282d5948761ab773d7752ffcbee
+    examples/luh16_normal_space.py: 3e6663d21ba002ccbccae83f588b33cc821ea186f9d8371313d682b37e94f71f
+    examples/luhman16b_spectra.csv: 838006cc0d8376eae24c6e8be8efd9eccf0292d5e9a7cf87ef360a1d707d0616
+    examples/parameters.dat: 15118c0e9aeab4d9705d0d27c1b5dfbd8e41769709f2dc4d9485fe70ee1828cb
+    examples/tarr.dat: 959f21888f76aa66a4c3a8897e9e7eb437b4dd48ed969c317e5070720c8cf646
+contexts:
+- id: exojax.normal.luh16b
+  scope: Adaptation of https://arxiv.org/abs/2511.23018 using the four local PreMODIT caches. The execution record identifies external inputs and versions.
+  settings:
+    baseline: CO, H2O, CH4, cloud pressure, RV, projected rotation and four normalizations
+    candidates: HF and CO2 separately
+    rank_tolerance: 10 * max(nobs, npar) * machine epsilon
+- id: exojax.orthramp.luh16b_screen
+  scope: Luhman 16B with the same fixed atmosphere and masks, now including HF in the fit.
+  settings:
+    baseline: CO, H2O, CH4, HF, cloud pressure, RV, projected rotation and four normalizations
+    candidates: 39 molecular templates including alternative line lists and 26 neutral elements
+    validation: Five interleaved sets of 12 Angstrom bins with 3 Angstrom guards
+- id: exojax.orthramp.luh16b_ions
+  scope: The 3989 CRIRES pixels with HF fitted, before and after adding NH3.
+  settings:
+    candidates: 46 positive atomic ion species from VALD, each tested separately
+    abundance: Zero to one solar inventory of the element assigned to the trial ion
+    sensitivity: Saha populations for the 38 singly and doubly ionized species
+- id: exojax.orthramp.luh16b_windows
+  scope: Rank windows separately for HF and ExoMolHR NH3 without the flux residual.
+  settings:
+    half_width_A: 5
+    guard_A: 3
+    candidate_windows: 672
+    local_modes: continuum level, slope, curvature and RV derivative
+claims:
+- id: exojax.orthramp.window_gains
+  revision: '1'
+  kind: numerical_verification
+  statement: Projected held-out gain is positive in all three HF windows and two of three NH3 windows.
+  scope: The recorded reference responses, masks and two pairs of nonlinear fits.
+- id: exojax.normal.ranking
+  revision: '1'
+  kind: numerical_verification
+  statement: HF ranks above CO2 for both the local nonnegative score and the nonlinear refit, and improves prediction of the withheld window.
+  scope: This example and input selection only.
+- id: exojax.orthramp.ammonia
+  revision: '1'
+  kind: numerical_verification
+  statement: The two NH3 templates lead the local screen and adding NH3 reduces total held-out chi-square in the five wavelength folds.
+  scope: Conditional ranking and aggregate prediction for the recorded HF-inclusive fit only.
+- id: exojax.orthramp.ion_gains
+  revision: '1'
+  kind: numerical_verification
+  statement: With the solar element cap, Ce III has the largest local gain before and after adding NH3. Both gains are below 0.05.
+  scope: The two specified all-pixel fits with diagonal errors and the nominal pressure width.
+evidence:
+- id: exojax.normal.note
+  kind: theory
+  summary: For a nonnegative addition use max(0, S)^2 / q when q is positive, where S is the projected inner product and q the squared normal response norm.
+  sources: [retrieval_model_normal_space_ja.pdf]
+  scope: Sections 2-6, 8 and 11 of the supplied technical note, version 1.0.
+  provenance:
+    role: primary
+    location: Local PDF, SHA-256 fd83ff7e818a2c7e6675aa0796687bea92395beaf1b168e4983f975ea7097a26
+    inspection: inspected
+    note: The three-bin calculation supplies the analytic unit test.
+- id: exojax.normal.run
+  kind: numerical_test
+  subject: exojax.normal.source
+  context: exojax.normal.luh16b
+  summary: Fit the HF-free baseline, rank both derivatives, refit each addition and predict the reserved pixels.
+  sources: [mceg/evidence/normal_space/run.txt]
+  scope: Single conditional comparison with external opacities and fixed noise.
+  result: passed
+  artifacts:
+  - source: mceg/evidence/normal_space/run.txt
+    sha256: 09a0994c8dbf5c7c34b34abc65935d4c9617521e745d2428bafa6ffdf8970846
+  provenance:
+    role: primary
+    location: mceg/evidence/normal_space/run.txt
+    inspection: inspected
+    note: Numerical execution and summary of input hashes. The archive excludes the external data.
+- id: exojax.orthramp.run
+  kind: numerical_test
+  subject: exojax.orthramp.source
+  context: exojax.normal.luh16b
+  summary: Rerun the HF and CO2 comparison with OrthRAMP and compare all 20 saved arrays with the original execution.
+  sources: [mceg/evidence/orthramp/run.txt, mceg/evidence/orthramp/hf_windows.csv]
+  scope: Same Luhman 16B inputs, fixed atmosphere, error model and withheld window as the original run.
+  result: passed
+  artifacts:
+  - source: mceg/evidence/orthramp/run.txt
+    sha256: f02e0988d736f140f0794c2d743d0dea273d06b96df370f5c0218aa1024745e4
+  - source: mceg/evidence/orthramp/hf_windows.csv
+    sha256: a553790db3499cb212df1de20c61e095f689035b4bdefd30ce957a5ecc00bae5
+  provenance:
+    role: primary
+    location: mceg/evidence/orthramp/run.txt
+    inspection: inspected
+    note: >-
+      The record includes the old and new API names, numerical results, input hashes and the common output digest.
+      From that archive, hf_windows.csv retains the normalized baseline flux (data minus residual)
+      and the HF refit prediction at 52 fitted pixels (23246-23252 Angstrom) and all 117 withheld
+      pixels (23360-23373 Angstrom). The respective chi-square reductions are 447.323 and 3015.790.
+- id: exojax.orthramp.scan
+  kind: numerical_test
+  subject: exojax.orthramp.source
+  context: exojax.orthramp.luh16b_screen
+  summary: Rank the 65 templates with OrthRAMP, check NH3 with direct Voigt profiles and refit both models for each training mask.
+  sources:
+  - mceg/evidence/orthramp/scan.txt
+  - mceg/evidence/orthramp/candidates.csv
+  - mceg/evidence/orthramp/shapes.csv
+  - mceg/evidence/orthramp/metal_matches.csv
+  - mceg/evidence/orthramp/nh3_windows.csv
+  - mceg/evidence/orthramp/after_nh3.csv
+  scope: External opacities and local analysis scripts using the pinned OrthRAMP implementation and observations.
+  result: passed
+  artifacts:
+  - source: mceg/evidence/orthramp/scan.txt
+    sha256: 5d66082b0ce4c1da5dc46d2a5a5167d4d8f917b386d082d1713dd690745d0110
+  - source: mceg/evidence/orthramp/candidates.csv
+    sha256: 1b3a0fe4c5e122ea4b6cc84b0e2f213dd358bdd5e89b08aa007f3501c639be14
+  - source: mceg/evidence/orthramp/shapes.csv
+    sha256: 684b8923458446c9e5f921b60926352b056909238837b91f96c724e373c3532a
+  - source: mceg/evidence/orthramp/metal_matches.csv
+    sha256: 751d932d67eeef182f018fc6f63cc9003ff94fd33f1342ab8f37560ea2522885
+  - source: mceg/evidence/orthramp/nh3_windows.csv
+    sha256: ec2d8b43a413b1f67b290021f7e26145439c8b685a7ba62fcc7227c6cbd70944
+  - source: mceg/evidence/orthramp/after_nh3.csv
+    sha256: cd2cb741e0af6a2ac7d47385bd6d42719532794f069876f4b014ed45f6b4b6f1
+  provenance:
+    role: primary
+    location: mceg/evidence/orthramp/scan.txt
+    inspection: inspected
+    note: >-
+      The record includes screen scores, fit results and checks of window shapes.
+      The NH3 window table retains both normalized flux predictions at the
+      172 test pixels from the joint holdout described in scan.txt.
+      The after_nh3 table combines the seven solar-capped refits from second.csv
+      with the test gains from second_folds.csv in the local scan archive.
+      Only CH4_alt and HITRAN 13CH4 have five-fold predictions.
+      The metal table lists the nearest neutral metal transition within 2.1 Angstrom
+      after shifting VALD wavelengths by the fitted RV of 25.51294 km/s.
+      The 1300 K Boltzmann factors illustrate excitation only. The screen uses
+      the full temperature profile. With the solar reference cap from scan.txt,
+      the largest local atomic gains are 0.0211 for Y I before adding NH3 and
+      0.0000212 for Rb I afterwards.
+- id: exojax.orthramp.ion_run
+  kind: numerical_test
+  subject: exojax.orthramp.source
+  context: exojax.orthramp.luh16b_ions
+  summary: Compute capped OrthRAMP gains, vary the assumed ionization profile and refit with the full reference Ce III or Ti II inventory.
+  sources: [mceg/evidence/orthramp/ions.txt, mceg/evidence/orthramp/ion_scores.csv, mceg/evidence/orthramp/ion_matches.csv]
+  scope: External VALD line data and local analysis scripts using the pinned OrthRAMP implementation and observations.
+  result: passed
+  artifacts:
+  - source: mceg/evidence/orthramp/ions.txt
+    sha256: 220f0de88473e92bc8a4a5a9540ea103a200636a309dbc8c92d99746dbccb02f
+  - source: mceg/evidence/orthramp/ion_scores.csv
+    sha256: daef7dbe6f489ee7bc4dc7ddc44dc6443b1cd235c942da41627b8cef10860d2b
+  - source: mceg/evidence/orthramp/ion_matches.csv
+    sha256: 8fce055cbea3a8ffbf5b299b2179eb4f4b9710cca80a93d1a3e53c4022c240ad
+  provenance:
+    role: primary
+    location: mceg/evidence/orthramp/ions.txt
+    inspection: inspected
+    note: The two tables record the projected gains and the nearest lines to previously selected residuals.
+- id: exojax.orthramp.window_run
+  kind: numerical_test
+  subject: exojax.orthramp.window_source
+  context: exojax.orthramp.luh16b_windows
+  summary: Rank reference responses and compare held-out models after a common local projection.
+  sources:
+  - mceg/evidence/orthramp/windows.txt
+  - mceg/evidence/orthramp/window_models.npz
+  - mceg/evidence/orthramp/diagnostic_windows.csv
+  scope: Selection and prediction checks from saved transfer outputs.
+  result: passed
+  artifacts:
+  - source: mceg/evidence/orthramp/windows.txt
+    sha256: 93c72257f00194e90c8d55a166344b61b27867638e73238b44d03a61e2f5cf40
+  - source: mceg/evidence/orthramp/window_models.npz
+    sha256: a8749261c888d73c703f20c494bb7e7a6953cea79b8b427f8df2f6366a935df1
+  - source: mceg/evidence/orthramp/diagnostic_windows.csv
+    sha256: b436151577f36574f70c600f85bb2c1b6de0e52c3b7a0918b936328396292841
+  provenance:
+    role: primary
+    location: mceg/evidence/orthramp/windows.txt
+    inspection: inspected
+    note: >-
+      The archive contains reference responses and predictions for the three
+      simultaneous holdouts per species. The updated plot subtracts the baseline
+      from both fluxes. Reversing both signs preserves every squared error.
+      Percentage reductions equal 100 times the recorded gain divided by the
+      projected baseline chi-square.
+assessments:
+- id: exojax.normal.comparison
+  kind: evidence_support
+  origin: reviewed
+  claim: exojax.normal.ranking
+  claim_revision: '1'
+  subject: exojax.normal.source
+  context: exojax.normal.luh16b
+  method: &refit
+    id: exojax.normal.refit
+    revision: '1'
+    description: Compare local and nonlinear improvement on identical fitting pixels and check the sign of the withheld improvement.
+  evidence: [exojax.normal.note, exojax.normal.run]
+  status: supported
+  reasons:
+  - HF reduced fitting chi-square by 758.124 against a prediction of 750.706. CO2 stayed at the lower boundary to numerical accuracy.
+  - HF reduced withheld chi-square by 3015.790. It still underpredicted the depth of the strongest feature.
+- id: exojax.orthramp.comparison
+  kind: evidence_support
+  origin: reviewed
+  claim: exojax.normal.ranking
+  claim_revision: '1'
+  subject: exojax.orthramp.source
+  context: exojax.normal.luh16b
+  method: *refit
+  evidence: [exojax.normal.note, exojax.orthramp.run]
+  status: supported
+  reasons:
+  - OrthRAMP predicted a chi-square reduction of 750.706 for HF and zero for CO2. Refitting reduced it by 758.124 for HF and effectively zero for CO2.
+  - HF improved the withheld chi-square by 3015.790. Both executions produced byte-identical output archives.
+- id: exojax.orthramp.screen
+  kind: evidence_support
+  origin: reviewed
+  claim: exojax.orthramp.ammonia
+  claim_revision: '1'
+  subject: exojax.orthramp.source
+  context: exojax.orthramp.luh16b_screen
+  method:
+    id: exojax.orthramp.wavelength_folds
+    revision: '1'
+    description: Check the first two local scores and sum held-out improvements with each pixel evaluated once.
+  evidence: [exojax.normal.note, exojax.orthramp.scan]
+  status: supported
+  reasons:
+  - The grouped HITRAN and ExoMolHR NH3 templates ranked first and second. With individual HITRAN widths the predicted gain was 2815.037 and refitting gave 2823.469.
+  - The held-out gain was 2215.227 across five folds. Two folds worsened. The 23057 Angstrom window retained a gain after removing local calibration modes while the 23347 Angstrom window did not.
+- id: exojax.orthramp.ions
+  kind: evidence_support
+  origin: reviewed
+  claim: exojax.orthramp.ion_gains
+  claim_revision: '1'
+  subject: exojax.orthramp.source
+  context: exojax.orthramp.luh16b_ions
+  method:
+    id: exojax.orthramp.capped_gains
+    revision: '1'
+    description: Compare the maximum predicted chi-square reductions across ions with each amplitude bounded by its available element mass.
+  evidence: [exojax.orthramp.ion_run]
+  status: supported
+  reasons:
+  - Ce III led with 0.021949 before and 0.040777 after NH3. Direct refits at this cap gave 0.021932 and 0.040756.
+  - The gains depend on the assumed widths and calibration modes. The separate thermal ionization check gave even smaller gains.
+- id: exojax.orthramp.windows
+  kind: evidence_support
+  origin: reviewed
+  claim: exojax.orthramp.window_gains
+  claim_revision: '1'
+  subject: exojax.orthramp.window_source
+  context: exojax.orthramp.luh16b_windows
+  method:
+    id: exojax.orthramp.projected_windows
+    revision: '1'
+    description: Withhold three windows and guards together and compare the projected prediction errors in rank order.
+  evidence: [exojax.orthramp.window_run]
+  status: supported
+  reasons:
+  - HF gains were 1349.5, 267.5 and 217.4. NH3 gains were 39.0, 163.0 and -20.5. Signs were stable across the three evaluation widths.

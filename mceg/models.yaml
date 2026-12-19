@@ -2,8 +2,8 @@ inventory_version: '0.1'
 scope: All packaged files under src/exojax, including coefficient and test data. This initial inventory maps the
   main scientific families and selected variants; it is not an exhaustive review of every branch, callback or external
   dataset. Only inspected API/model-boundary files are classified. Other files remain visible as unreviewed, and
-  uncontracted families retain explicit gaps. The seven linked contracts cover scoped shared definitions, not complete
-  provider equivalence or physical accuracy. Research examples, observation-specific priors/likelihoods and external
+  uncontracted families retain explicit gaps. The linked contracts cover selected shared definitions and a local
+  retrieval method (OrthRAMP). Research examples, observation-specific priors/likelihoods and external
   downloads are outside the scan roots. File hashes identify an inspection snapshot, not an execution or scientific
   judgment.
 source_roots:
@@ -328,6 +328,14 @@ files:
     role: model
     note: API and model-boundary inspection identifies spectral.constants. Detailed scientific review remains pending;
       this hash is not validation.
+  src/exojax/utils/information.py:
+    sha256: 2b7fc7572ce584226ccad4e4e70a2518e1abc8e2b6f2ded048e082d2f11adcaf
+    role: model
+    note: The OrthRAMP contract covers one-at-a-time profile scores. The separate Gaussian posterior forecast is outside this review.
+  src/exojax/utils/orthramp_windows.py:
+    sha256: 4f1a7732be420815b55538d9581110d1ecfbd7987468a529b52558ef9eab770d
+    role: model
+    note: Select disjoint spectral windows by projected response power at fixed reference parameters.
   src/exojax/__init__.py:
     sha256: f8bef220648b129cd61146b0df2a0262e1ae82b0a3be3d454b4e26a41dadb303
     role: support
@@ -343,6 +351,16 @@ files:
     note: HDF5 serialization, schema checks and provenance collection for prepared PreMODIT arrays. Stores existing
       coefficient encoding, constants and evaluation conventions; does not evaluate opacity or establish scientific accuracy.
 models:
+- id: exojax.retrieval.orthramp
+  description: OrthRAMP predicts local chi-square improvements under fixed noise and selects diagnostic windows by projected response power.
+  bindings:
+  - path: src/exojax/utils/information.py
+    symbol: orthramp
+  - path: src/exojax/utils/orthramp_windows.py
+    symbol: select_orthramp_windows
+  contracts:
+  - path: mceg/contracts/orthramp.yaml
+    model_id: exojax.retrieval.orthramp
 - id: exojax.spectral.planck
   description: Blackbody flux per wavenumber with the actual kernel constants. The linked four-relation composition
     excludes a population closure.

@@ -5,7 +5,8 @@ conventions and the scope of their evidence. The [native inventory](models.yaml)
 surveys the packaged source tree, including data. Six initial contracts follow
 the main path from a local line opacity to an emission or transmission spectrum
 and its observation operator. The RCE contract adds the thermal equilibrium
-conditions and implicit response. Known uncovered families remain visible.
+conditions and implicit response. OrthRAMP ranks candidate additions to a
+retrieval model. Known uncovered families remain visible.
 
 | Contract | Initial scope | Important convention |
 | --- | --- | --- |
@@ -16,6 +17,7 @@ conditions and implicit response. Known uncovered families remain visible.
 | [Transmission](contracts/transmission.yaml) | Spherical chords, blocked area and radius normalization | `ArtTransPure.run` returns `(R_transit / R_bottom)**2`; stellar normalization for transit depth is a separate step. |
 | [Spectral observation](contracts/spectral_observation.yaml) | Gaussian response, rotation, limb darkening and RV sampling | `response.sampling` uses `wavenumber * (1 + RV/c)`, with velocities in km/s; finite grids and edge rules belong to the implementation. |
 | [Radiative-convective equilibrium](contracts/radiative_convective_equilibrium.yaml) | Flux balance, alternative stability criteria, fixed-mask residuals and conditional implicit derivatives | Connection i selects flux interface i+1; the top is always radiative. Entropy and temperature-gradient excesses are distinct conventions. |
+| [OrthRAMP](contracts/orthramp.yaml) | Predict the improvement from adding one component at a time | The [Luhman 16B analysis](../examples/luh16_orthramp.md) covers HF recovery, ammonia predictions and elemental limits on atomic absorption. |
 
 The inventory also records continuum prescriptions, atomic and molecular data
 policies, scattering/reflection closures, correlated-k methods, RCE and cloud
@@ -27,8 +29,9 @@ does not certify that every scientific assumption has been discovered.
 The [initial coverage report](evidence/coverage.json) links 23 of 65 variants
 to six contracts. The RCE contract adds five links covering the host and device
 solvers, both implicit derivative implementations and the likelihood adapter.
-This brings the total to 28 variants with a contract and 37 without one.
-All 65 model-boundary reviews remain pending. Contract coverage alone cannot
+OrthRAMP adds one retrieval model with its own contract. In total, 29 of
+66 variants have a contract and 37 have none.
+All 66 model-boundary reviews remain pending. Contract coverage alone cannot
 establish scientific support.
 
 The [RCE comparisons](evidence/rce_samples.json) cover ten synthetic
@@ -67,13 +70,42 @@ separation.
 
 ## Definition and implementation ownership
 
-Shared equations are maintained only in Planetlib's catalog `Equation.sympy`
-fields. Import locks fix both catalog-file bytes and native model digests.
+The six initial contracts and the RCE contract use shared equations from
+Planetlib's catalog `Equation.sympy` fields. Import locks fix both
+catalog-file bytes and native model digests.
 ExoJAX authors local choices, source mappings, Claims and Assessments in
 `templates/`. `contracts/` contains generated standalone native contracts;
 do not independently edit their copied mathematical definitions. Reading those
 contracts needs no Planetlib checkout. Rebuilding requires the fixed checkout
 selected by the dedicated workflow.
+
+**OrthRAMP** (Orthogonal Residual Analysis for Model Proposals) has a standalone
+local contract. `exojax.utils.information.orthramp` scores candidate extensions
+using the residual and responses orthogonal to the fitted model's tangent space.
+The original name `normal_space_diagnostics` remains an alias.
+The [OrthRAMP run](evidence/orthramp/run.txt) and the
+[original run](evidence/normal_space/run.txt) share a claim and observing
+context. Each assessment retains its own implementation revision and evidence.
+
+The [additional absorption screen](evidence/orthramp/scan.txt) fits HF in the
+baseline and compares [65 templates](evidence/orthramp/candidates.csv).
+It records how local calibration affects the [window predictions](evidence/orthramp/shapes.csv).
+The [candidate tables](../examples/luh16_orthramp_candidates.md) compare the
+scores with [seven further refits](evidence/orthramp/after_nh3.csv).
+
+The [window selection test](evidence/orthramp/windows.txt) ranks fixed
+reference responses before evaluating the [held-out gains](evidence/orthramp/diagnostic_windows.csv).
+
+The [ion screen](evidence/orthramp/ions.txt) compares [46 positive atomic ions](evidence/orthramp/ion_scores.csv)
+before and after adding ammonia, with a separate thermal ionization check.
+
+To check all five OrthRAMP assessments, run the following in the pinned MCEG
+environment. The tests restore each recorded revision of the example, tests
+and plotting code, then check the evidence files in the current checkout.
+
+```sh
+python -m pytest -q --confcutdir=tests/mceg_metadata tests/mceg_metadata/test_records.py -k orthramp
+```
 
 The current build uses Planetlib
 [`20c0a3936cc6c1ad790945b936c1ef3ad74af31e`](https://github.com/HajimeKawahara/planetlib/tree/20c0a3936cc6c1ad790945b936c1ef3ad74af31e),
@@ -175,12 +207,12 @@ insufficient for this provider policy. A recorded contradiction is allowed only
 as the native `recorded_support` outcome; structural, binding, source or artifact
 failures still fail CI.
 
-For the six initial contracts, checks read `src/` files from each Subject's
-recorded Git revision into a temporary inspection root. Retained tests,
-configuration, execution artifacts and Git-restored source snapshots remain
-subject to their recorded hashes. The two legacy `source_snapshot/` paths
-and the recorded optional requirements are reconstructed only in that
-temporary root from commit
+For the six initial contracts and OrthRAMP, checks restore `src/` and
+each Subject's selected files from its recorded Git revision. These
+include the OrthRAMP example, tests and plotting code. Retained execution
+artifacts and Git-restored sources remain subject to their recorded
+hashes. The two legacy `source_snapshot/` paths and the recorded optional
+requirements are reconstructed only in a temporary root from commit
 `b3e1dc822b4be28f9189910305ae4bb91c666349`, as
 documented in the [snapshot retention record](evidence/initial_review/source_snapshot/README.md).
 Their historical references, receipts and review pins are unchanged. Run these

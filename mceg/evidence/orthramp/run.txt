@@ -1,0 +1,41 @@
+OrthRAMP (Orthogonal Residual Analysis for Model Proposals)
+Luhman 16B, 2026-12-19
+ExoJAX f6d2da3512c33d7102d1940e33bf79d059d41ca4
+Python 3.12.2, JAX/JAXlib 0.10.0 CPU float64, NumPy 2.1.0, SciPy 1.17.1, RADIS 0.16.3, Zarr 3.1.5
+
+python -m pytest -q tests/unittests/utils/test_information.py
+40 passed in 10.37s
+
+python examples/luh16_orthramp.py /path/to/CO2.par --allow-version-mismatch
+Baseline CO + H2O + CH4: 3872 pixels, rank 10, chi2 = 20576.750
+Withheld: 117 pixels, chi2 = 3793.687
+OrthRAMP proposes HF (abundances in ppm by mass)
+Gas         q    eta        Z    ppm_loc  ppm_fit   dchi2_loc  dchi2_fit  dchi2_test
+HF    4.1e+03  0.929    27.40     0.4299   0.5338     750.706    758.124    3015.790
+CO2   4.5e-09  0.961   -15.26     0.0000   0.0000       0.000     -0.000      -0.000
+
+The HF-free baseline and the extensions use the same 3872 fitting pixels.
+Positive improvements are reductions in chi-square. The small negative
+CO2 values round to zero. The 117 withheld pixels were selected after
+exploring the full spectrum. The grid resolution warning remains in effect.
+
+The refactor renamed normal_space_diagnostics to orthramp and kept the
+original import as an alias. The following comparison of the two local
+outputs found all 20 arrays identical, including predictions and scores.
+cmp results/luh16_normal_space/search.npz results/luh16_orthramp/search.npz
+Exit status 0. Both archives have SHA-256
+4c0abaf7da557b61e4707e65503f48190153545a6e9a1c4f78be41179f220c26
+
+External file SHA-256
+CO2.par        23d1508f42885d8c9c68d1a2fb5965763cd85cfcbe3ab2f850c8b1d24a71d1a5
+H2-H2_2011.cia 14f56ff889a474402136be721fcc286921a1b47ce5f7c3dff90af2d4c74b20e5
+H2-He_2011.cia 4f0eb9cd69a1c383f53a1431495bae0c01a30a41cc1b8433c2d726763ff45431
+CO2 input from HITRANonline, 2026-11-10, isotope 1 selected by the example
+https://hitran.org/lbl/api?iso_ids_list=7,8,9,10,11,12,13,14,121,15,120,122&numin=4050&numax=6900
+
+Local PreMODIT caches from ExoJAX 2.2.dev136+g944160244, checked for grid agreement
+SHA-256 over sorted relative file paths, each followed by NUL and raw file SHA-256
+opaCO.zarr  aa5e37042f54228cf239642917cafdd5bb4997608dd5cf5f5ac97f777b5b1c7a
+opaH2O.zarr fee4b0a0040b6c68009a54fd4889257e72e98042bc0c90d83ded562b9c8ef411
+opaCH4.zarr 11bc43a089d1d6e63d6ad396f973d763b46df090af630e07e7b266d5ae9e0168
+opaHF.zarr  e74969081e209321fb3b668bc0168da2946515b7af639bc756142166f4f2d43b
