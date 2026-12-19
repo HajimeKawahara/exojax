@@ -1,7 +1,7 @@
 """Small RCE/TCE coupling experiment with synthetic H2O/CO opacity.
 
 The 538-species thermochemistry is physical; the smooth cross sections, star,
-geometry and noise are deliberately synthetic. This is not a WASP-18b model.
+geometry and noise are deliberately synthetic.
 Requires the optional ExoGibbs standard-state provider and JAX x64.
 """
 

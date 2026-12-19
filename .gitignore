@@ -11,6 +11,7 @@ examples/opaHF.zarr
 examples/opaCO.zarr
 
 # Local example and test artifacts
+/results/
 .vscode/
 codex_log.txt
 wasp39bckd_workmemo.txt

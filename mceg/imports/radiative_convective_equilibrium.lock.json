@@ -1,0 +1,50 @@
+{
+  "format": "planetlib.imports.v1",
+  "imports": [
+    {
+      "path": "catalog/atmosphere/radiative_convective_equilibrium.yaml",
+      "sha256": "e8109841c33f958adfb37dac9c232a5ddbfed30c4d8570c10fba65c28c4d8472",
+      "model": {
+        "id": "planetlib.atmosphere.rce.balance",
+        "revision": "1",
+        "sha256": "ee75f521302396af61afff7e860b489533919ecba577f6f29cba6234542d0ff8"
+      }
+    },
+    {
+      "path": "catalog/atmosphere/radiative_convective_equilibrium.yaml",
+      "sha256": "e8109841c33f958adfb37dac9c232a5ddbfed30c4d8570c10fba65c28c4d8472",
+      "model": {
+        "id": "planetlib.atmosphere.rce.log_gradient",
+        "revision": "1",
+        "sha256": "79e39662adbd829a6bcf512a2eb40ce4f842efeda8824693b3e1da07ae4b8af5"
+      }
+    },
+    {
+      "path": "catalog/atmosphere/radiative_convective_equilibrium.yaml",
+      "sha256": "e8109841c33f958adfb37dac9c232a5ddbfed30c4d8570c10fba65c28c4d8472",
+      "model": {
+        "id": "planetlib.atmosphere.rce.entropy",
+        "revision": "1",
+        "sha256": "c4af5d2bce6545b9cc660fdd67ce531aee9c023df9a472c252eb6e4ae0921c08"
+      }
+    },
+    {
+      "path": "catalog/atmosphere/radiative_convective_equilibrium.yaml",
+      "sha256": "e8109841c33f958adfb37dac9c232a5ddbfed30c4d8570c10fba65c28c4d8472",
+      "model": {
+        "id": "planetlib.atmosphere.rce.fixed_mask",
+        "revision": "1",
+        "sha256": "d7279986e5ca36e71a10e0c5f7d8c85697bb90eb3ab0a7c318800c8bcec393cb"
+      }
+    },
+    {
+      "path": "catalog/atmosphere/radiative_convective_equilibrium.yaml",
+      "sha256": "e8109841c33f958adfb37dac9c232a5ddbfed30c4d8570c10fba65c28c4d8472",
+      "model": {
+        "id": "planetlib.atmosphere.rce.implicit_sensitivity",
+        "revision": "1",
+        "sha256": "1fb1838659a6a4ffc25b27ee0799aa6e726884dd4de5e5c5f2d234ccaec9605c"
+      }
+    }
+  ]
+}

@@ -29,7 +29,7 @@ mapping, exclusions, and source hashes. The original FastChem preset is
 unchanged. The original 539-species set is **not** certified by these checks.
 The effect of the model changes and the suitability of the temperature domain
 for an application must be assessed with that application's opacity and prior
-choices; this helper does not establish WASP-18b prior coverage.
+choices.
 The provider's 80-state audit found changes up to 11.75 percent in electron
 mole fraction among accepted comparisons. Use the same model for both the
 TCE comparison and RCE, including the electron abundance supplied to H-minus.
