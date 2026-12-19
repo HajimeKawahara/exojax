@@ -36,6 +36,18 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: "pip"  # Enable pip cache to speed up installs
 
+      - name: Check documentation notebooks for saved outputs
+        if: strategy.job-index == 0
+        shell: python
+        run: |
+          import json
+          from pathlib import Path
+
+          for path in Path("documents").rglob("*.ipynb"):
+              cells = json.loads(path.read_bytes())["cells"]
+              if any(c.get("outputs") or c.get("execution_count") is not None for c in cells):
+                  raise SystemExit(f"Run jupyter nbconvert --clear-output '{path}' before committing.")
+
       # Install the package and test dependencies
       - name: Install project
         run: |

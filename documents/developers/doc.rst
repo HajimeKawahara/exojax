@@ -55,14 +55,15 @@ please store both the ipynb and the corresponding rst files in the ``tutorials``
 Converts the jupyter notebooks to rst
 -----------------------------------------
 
-When creating documentation in a Jupyter Notebook, you can convert it to reStructuredText (rst) within the ``documents/tutorials`` 
-directory using the following Python code:
+Commit notebooks under ``documents/`` without saved outputs or execution counts.
+To keep results and figures in the published documentation, export the executed
+notebook to reStructuredText before clearing it in place. For example, run
+these commands from ``documents/tutorials/`` after executing ``get_started.ipynb``.
 
 .. code:: sh
 
-    python jupyter2rst_each.py (ipynb filename)
-
-
+    python jupyter2rst_each.py get_started.ipynb
+    jupyter nbconvert --clear-output get_started.ipynb
 
 Generates the up-to-date documents of tutorials
 ------------------------------------------------
