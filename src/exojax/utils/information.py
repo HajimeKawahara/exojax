@@ -2,11 +2,18 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
+
 import jax.numpy as jnp
 import numpy as np
 from jax.core import Tracer
 
-__all__ = ["linear_gaussian_diagnostics", "orthramp", "normal_space_diagnostics"]
+__all__ = [
+    "linear_gaussian_diagnostics",
+    "orthramp",
+    "orthramp_compare",
+    "normal_space_diagnostics",
+]
 
 
 def _check_inputs(**arrays):
@@ -138,7 +145,9 @@ def orthramp(residual, jacobian, responses, noise_std, *, nonnegative: bool = Fa
 
     Args:
         residual: Data minus baseline prediction, shape (nobs,).
-        jacobian: Baseline derivatives, shape (nobs, npar).
+        jacobian: Derivatives of the free baseline parameters, shape (nobs, npar).
+            Use shape (nobs, 0) for a fixed baseline. See ``orthramp_compare``
+            to compare several choices of free parameters.
         responses: Derivatives at zero candidate amplitude, shape (nobs, ncand).
         noise_std: Fixed positive independent standard deviations, shape (nobs,).
         nonnegative: Constrain each new amplitude to be nonnegative.
@@ -156,8 +165,8 @@ def orthramp(residual, jacobian, responses, noise_std, *, nonnegative: bool = Fa
     residual, jacobian, responses, noise_std = map(
         jnp.asarray, (residual, jacobian, responses, noise_std)
     )
-    if jacobian.ndim != 2 or min(jacobian.shape) == 0:
-        raise ValueError("jacobian must have nonempty shape (nobs, npar).")
+    if jacobian.ndim != 2 or not jacobian.shape[0]:
+        raise ValueError("jacobian must have shape (nobs, npar) with nobs > 0.")
     nobs = jacobian.shape[0]
     if residual.shape != (nobs,) or noise_std.shape != (nobs,):
         raise ValueError("residual and noise_std must have shape (nobs,).")
@@ -173,7 +182,7 @@ def orthramp(residual, jacobian, responses, noise_std, *, nonnegative: bool = Fa
     # Mask discarded modes to keep static shapes under jit. Never form I - J J+.
     u, s, vt = jnp.linalg.svd(j, full_matrices=False)
     tol = 10 * max(j.shape) * jnp.finfo(s.dtype).eps
-    keep = s > tol * s[0]
+    keep = s > tol * s.max(initial=0)
     basis = u * keep
     coordinates = basis.T @ g
     normal = g - basis @ coordinates
@@ -206,3 +215,66 @@ def orthramp(residual, jacobian, responses, noise_std, *, nonnegative: bool = Fa
 
 # Preserve the original public import for existing analyses.
 normal_space_diagnostics = orthramp
+
+
+def orthramp_compare(
+    residual,
+    jacobian,
+    responses,
+    noise_std,
+    *,
+    parameter_names: Sequence[str],
+    scenarios: Mapping[str, Sequence[str]],
+    nonnegative: bool = False,
+):
+    """Compare OrthRAMP proposals under different choices of free parameters.
+
+    Give each Jacobian column a unique name in ``parameter_names``. Each
+    scenario lists the parameters allowed to adjust. Omitted parameters
+    stay fixed and an empty list fixes the entire baseline.
+
+    For example, with ``parameter_names=["amplitude", "rv"]``, use
+    ``scenarios={"absolute": ["rv"], "shape": ["rv", "amplitude"]}``.
+    The result maps each scenario to its ``orthramp`` result, with rows of
+    ``absorption`` in the order listed for that scenario.
+
+    All scenarios share one reference state. If a baseline refit changes
+    that state, recompute the residual, Jacobian and candidate responses
+    and call ``orthramp`` separately for that fit.
+    """
+
+    def check_names(names, field):
+        if (
+            isinstance(names, str)
+            or not isinstance(names, Sequence)
+            or any(not isinstance(name, str) or not name.strip() for name in names)
+        ):
+            raise ValueError(f"{field} must be a sequence of nonempty names.")
+        if len(set(names)) != len(names):
+            raise ValueError(f"{field} contains duplicate parameter names.")
+
+    check_names(parameter_names, "parameter_names")
+    jacobian = jnp.asarray(jacobian)
+    if jacobian.ndim != 2 or jacobian.shape[1] != len(parameter_names):
+        raise ValueError("parameter_names must contain one name per Jacobian column.")
+    if not isinstance(scenarios, Mapping) or not scenarios:
+        raise ValueError("scenarios must be a nonempty mapping.")
+
+    index = {name: i for i, name in enumerate(parameter_names)}
+    results = {}
+    for label, free in scenarios.items():
+        if not isinstance(label, str) or not label.strip():
+            raise ValueError("Scenario labels must be nonempty strings.")
+        check_names(free, f"Scenario {label!r}")
+        try:
+            columns = [index[name] for name in free]
+        except KeyError as exc:
+            raise ValueError(f"Unknown parameter {exc} in scenario {label!r}.") from exc
+        results[label] = orthramp(
+            residual,
+            jacobian[:, columns],
+            responses,
+            noise_std,
+            nonnegative=nonnegative,
+        )
+    return results
