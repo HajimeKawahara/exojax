@@ -329,10 +329,10 @@ files:
     note: API and model-boundary inspection identifies spectral.constants. Detailed scientific review remains pending;
       this hash is not validation.
   src/exojax/utils/information.py:
-    sha256: dbb5774bb2cd9bfaa79bdf872c0e03781bf3a3a103043aa5842049ea5a26cfc2
+    sha256: 6c1e937709f7c29cc44fd4ec317bbf3db43fb0cf79df776832041013a87a6165
     role: model
     note: OrthRAMP scores one candidate at a time. The comparison wrapper selects free parameters at a shared reference.
-      The separate Gaussian posterior forecast is outside this review.
+      The historical review excludes the Gaussian baseline extension and the separate Gaussian posterior forecast.
   src/exojax/utils/orthramp_windows.py:
     sha256: 4f1a7732be420815b55538d9581110d1ecfbd7987468a529b52558ef9eab770d
     role: model
@@ -359,6 +359,8 @@ models:
     symbol: orthramp
   - path: src/exojax/utils/information.py
     symbol: orthramp_compare
+  - path: src/exojax/utils/information.py
+    symbol: orthramp_gaussian
   - path: src/exojax/utils/orthramp_windows.py
     symbol: select_orthramp_windows
   contracts:
