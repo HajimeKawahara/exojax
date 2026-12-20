@@ -10,6 +10,7 @@ from exojax.utils.information import (
     linear_gaussian_diagnostics,
     orthramp,
     orthramp_compare,
+    orthramp_gaussian,
 )
 
 
@@ -334,4 +335,88 @@ def test_orthramp_compare_rejects_invalid_names(names, scenarios):
             [1, 1],
             parameter_names=names,
             scenarios=scenarios,
+        )
+
+
+def test_orthramp_gaussian_line_strength():
+    # A line of strength 8 with unit prior width is measured as 10 +/- 1.
+    out = orthramp_gaussian(
+        [2.0],
+        np.empty((1, 0)),
+        [[1.0, -1.0]],
+        [1.0],
+        gaussian_modes=[[1.0]],
+        nonnegative=True,
+    )
+    assert_allclose(out["q"], [0.5, 0.5])
+    assert_allclose(out["z"], [np.sqrt(2), -np.sqrt(2)])
+    assert_allclose(out["amplitude"], [2, 0])
+    assert_allclose(out["delta_chi2_data"], [1, 0])
+    assert_allclose(out["delta_chi2_prior"], [1, 0])
+    assert_allclose(out["delta_objective"], [2, 0])
+
+
+def test_orthramp_gaussian_matches_correlated_noise_refits():
+    residual = np.array([1.0, -2.0, 0.5, 3.0, -0.6])
+    jac = np.ones((5, 1))
+    modes = np.array([[1, 1], [0, 1], [1, 1], [0, -0.5], [1, 0]])
+    mean = np.array([0.5, -0.25])
+    responses = np.array([[1, -0.5], [1, 1], [0, 0.25], [-1, 0.8], [0.1, 1]])
+    sigma = np.array([0.5, 1.0, 2.0, 1.5, 0.75])
+    out = jax.jit(orthramp_gaussian)(
+        residual, jac, responses, sigma, gaussian_modes=modes, mode_mean=mean
+    )
+
+    # Independently eliminate the Gaussian coefficients using the data covariance.
+    y = residual - modes @ mean
+    cov = np.diag(sigma**2) + modes @ modes.T
+
+    def refit(design):
+        weighted = np.linalg.solve(cov, design)
+        coeff = np.linalg.solve(weighted.T @ design, weighted.T @ y)
+        r = y - design @ coeff
+        shift = modes.T @ np.linalg.solve(cov, r)
+        data = (r - modes @ shift) / sigma
+        return coeff, data @ data, shift @ shift
+
+    _, data0, prior0 = refit(jac)
+    for i, response in enumerate(responses.T):
+        coeff, data, prior = refit(np.column_stack([jac, response]))
+        assert_allclose(out["amplitude"][i], coeff[-1])
+        assert_allclose(out["delta_chi2_data"][i], data0 - data)
+        assert_allclose(out["delta_chi2_prior"][i], prior0 - prior)
+        assert_allclose(out["delta_objective"][i], data0 + prior0 - data - prior)
+    assert np.all(out["delta_chi2_prior"] < 0)
+
+
+def test_orthramp_gaussian_without_modes_recovers_orthramp():
+    args = ([1, -1], [[1], [1]], [[1, 1], [-1, 1]], [1, 2])
+    out = orthramp_gaussian(*args, gaussian_modes=np.empty((2, 0)))
+    expected = orthramp(*args)
+    assert_allclose(out["delta_objective"], expected.pop("delta_chi2"))
+    assert_allclose(out["delta_chi2_data"], out["delta_objective"])
+    assert_allclose(out["delta_chi2_prior"], 0)
+    for key in expected:
+        assert_allclose(out[key], expected[key])
+
+
+@pytest.mark.parametrize(
+    "modes, mean, field",
+    [
+        ([1, 2], None, "gaussian_modes"),
+        ([[1]], None, "gaussian_modes"),
+        ([[1], [np.nan]], None, "gaussian_modes"),
+        ([[1], [1]], [0, 0], "mode_mean"),
+        ([[1], [1]], [np.inf], "mode_mean"),
+    ],
+)
+def test_orthramp_gaussian_invalid_inputs(modes, mean, field):
+    with pytest.raises(ValueError, match=field):
+        orthramp_gaussian(
+            [1, 2],
+            np.empty((2, 0)),
+            [[1], [1]],
+            [1, 1],
+            gaussian_modes=modes,
+            mode_mean=mean,
         )

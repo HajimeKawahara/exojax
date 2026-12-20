@@ -12,6 +12,7 @@ __all__ = [
     "linear_gaussian_diagnostics",
     "orthramp",
     "orthramp_compare",
+    "orthramp_gaussian",
     "normal_space_diagnostics",
 ]
 
@@ -135,7 +136,8 @@ def orthramp(residual, jacobian, responses, noise_std, *, nonnegative: bool = Fa
 
     Each column is a separate proposed addition to the same baseline. Include
     the observation operator in both derivatives. Existing parameters are
-    locally unconstrained. For fixed correlated noise, prewhiten all three
+    locally unconstrained. See ``orthramp_gaussian`` for Gaussian constraints
+    on baseline parameters. For fixed correlated noise, prewhiten all three
     inputs with the same factor and pass unit standard deviations.
 
     The thin SVD discards singular values below a relative tolerance of
@@ -162,6 +164,11 @@ def orthramp(residual, jacobian, responses, noise_std, *, nonnegative: bool = Fa
         improvement and amplitude by convention, with undefined z (NaN).
         A zero response also has undefined eta (NaN).
     """
+    r, j, g = _whiten_orthramp(residual, jacobian, responses, noise_std)
+    return _project_orthramp(r, j, g, nonnegative)
+
+
+def _whiten_orthramp(residual, jacobian, responses, noise_std):
     residual, jacobian, responses, noise_std = map(
         jnp.asarray, (residual, jacobian, responses, noise_std)
     )
@@ -178,7 +185,10 @@ def orthramp(residual, jacobian, responses, noise_std, *, nonnegative: bool = Fa
     r = residual / noise_std
     j = jacobian / noise_std[:, None]
     g = responses / noise_std[:, None]
+    return r, j, g
 
+
+def _project_orthramp(r, j, g, nonnegative):
     # Mask discarded modes to keep static shapes under jit. Never form I - J J+.
     u, s, vt = jnp.linalg.svd(j, full_matrices=False)
     tol = 10 * max(j.shape) * jnp.finfo(s.dtype).eps
@@ -278,3 +288,74 @@ def orthramp_compare(
             nonnegative=nonnegative,
         )
     return results
+
+
+def orthramp_gaussian(
+    residual,
+    jacobian,
+    responses,
+    noise_std,
+    *,
+    gaussian_modes,
+    mode_mean=None,
+    nonnegative: bool = False,
+):
+    """Score each proposal after fitting free and Gaussian baseline parameters.
+
+    The baseline can change by ``jacobian @ x + gaussian_modes @ u``. The
+    coefficients x are free and u has mean ``mode_mean`` and unit covariance.
+    For each response g, fit both sets at amplitude zero and again with a
+    free candidate amplitude a. The objective is the sum of squared terms
+    ``(residual - jacobian @ x - gaussian_modes @ u - a*g) / noise_std``
+    and ``u - mode_mean``.
+
+    Args:
+        residual: Data minus the reference prediction, shape (nobs,).
+        jacobian: Free baseline derivatives only, shape (nobs, nfree).
+            Use (nobs, 0) when all adjustments have Gaussian priors.
+        responses: Candidate derivatives, shape (nobs, ncand).
+        noise_std: Positive observation standard deviations, shape (nobs,).
+        gaussian_modes: Baseline responses per standard deviation before
+            noise weighting, shape (nobs, nmodes). Use ``J * prior_std``
+            for independent parameters or ``J @ L`` for covariance
+            ``L @ L.T``. The factor L may be rectangular.
+        mode_mean: Prior mean relative to the reference in standardized
+            mode coordinates, shape (nmodes,). Defaults to zero.
+        nonnegative: Constrain each new amplitude to be nonnegative.
+
+    Returns:
+        The ``orthramp`` diagnostics with ``delta_chi2`` renamed to
+        ``delta_objective``. Its two signed parts are ``delta_chi2_data``
+        and ``delta_chi2_prior``. Positive values indicate a decrease.
+        Projection diagnostics use the augmented space. The final nmodes
+        rows of the normal residual and responses are prior rows. Rows of
+        ``absorption`` follow the free parameters, then the Gaussian modes.
+    """
+    r, j, g = _whiten_orthramp(residual, jacobian, responses, noise_std)
+    modes = jnp.asarray(gaussian_modes)
+    if modes.ndim != 2 or modes.shape[0] != r.size:
+        raise ValueError("gaussian_modes must have shape (nobs, nmodes).")
+    n = modes.shape[1]
+    mean = jnp.zeros(n, dtype=r.dtype) if mode_mean is None else jnp.asarray(mode_mean)
+    if mean.shape != (n,):
+        raise ValueError("mode_mean must have shape (nmodes,).")
+    _check_inputs(gaussian_modes=modes, mode_mean=mean)
+
+    # Each extra row contributes (mean_i - u_i)^2 to the objective.
+    modes = modes / jnp.asarray(noise_std)[:, None]
+    design = jnp.block(
+        [
+            [j, modes],
+            [jnp.zeros((n, j.shape[1]), j.dtype), jnp.eye(n, dtype=modes.dtype)],
+        ]
+    )
+    result = _project_orthramp(
+        jnp.concatenate([r, mean]), design, jnp.pad(g, ((0, n), (0, 0))), nonnegative
+    )
+    # Difference of squares without subtracting two large residual norms.
+    change = result["normal_responses"] * result["amplitude"]
+    gain = change * (2 * result["normal_residual"][:, None] - change)
+    result["delta_chi2_data"] = gain[: r.size].sum(axis=0)
+    result["delta_chi2_prior"] = gain[r.size :].sum(axis=0)
+    result["delta_objective"] = result.pop("delta_chi2")
+    return result
