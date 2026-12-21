@@ -1,0 +1,143 @@
+CO bandhead line mixing in Luhman 16A
+=====================================
+
+ExoJAX 0e5c9e416bcc84c703b7ac2d17b88b971cc65cf0
+Linux CPU, Python 3.12.7, JAX and jaxlib 0.6.2, NumPy 2.1.0, SciPy 1.14.1,
+RADIS 0.17.1, vaex-core 4.19.0. Float64 and complex128 throughout.
+
+Run from the repository root with the external files listed below in DATABASE.
+Use a CO cache built with optional quantum states. Rebuild the cache in a new
+directory if it lacks vibrational labels. The fit uses the bundled detector 1
+data, the original error column and the existing telluric mask, with no added
+noise. The database files and generated caches stay outside the archive.
+
+export PYTHONPATH=src JAX_PLATFORMS=cpu JAX_ENABLE_X64=1
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+python -m pytest -q tests/unittests/opacity/test_line_mixing.py tests/unittests/opacity/lpf/test_lpf.py
+python examples/luh16a_line_mixing.py DATABASE --workers 10 --output fit.npz
+python documents/figures/luh16a_line_mixing.py
+
+The figure script reads the archived fit.npz next to this record. The
+branch.ipynb notebook uses the same CO input to plot the layer example.
+
+Model and comparison
+--------------------
+
+Use all active Li2015 12C-16O lines on a log grid covering 4342 to 4376
+cm^-1 at 16384 points. Select the 26 distinct 2 <- 0 R(40) through R(65)
+transitions from this list in order of lower J. H2 widths at total pressure,
+no natural widths or pressure shifts. POKAZATEL water uses a 1e-29 cutoff
+at 1800 K. Both PreMODIT calculations use diffmode 1, a 500 to 2100 K
+automatic range and manual broadening resolution 0.2. Use H2-H2 and H2-He
+CIA with number fractions 6/7 and 1/7 and a mean mass of 2.3 u.
+ArtEmisPure uses 40 layers from 1e-4 to 100 bar, T = 1293 (P/bar)^0.098 K.
+Apply rigid rotation, Gaussian broadening at R = 100000 and RV sampling.
+
+Adopt positive amplitudes and the exponential gap limit of MEG with a2 = a3
+= 1 and a4 = 0. Set a1 = f 0.0688 (296 K/T)^0.65 cm^-1/bar and constrain
+f to [0, 0.10]. This is a trial rate law. The damping matrix remains
+positive definite in every layer at 0.10. The singular limit for this
+specific group and temperature profile is near 0.135 in the deepest layer.
+Use 32 shifted standard-normal quadrature nodes. Interpolate the change in
+cross section in f through 0, 0.025, 0.050, 0.075 and 0.100 during fitting.
+Score the final solutions using direct solves or the exact zero limit.
+
+Optimize seven nuisance parameters in both models by bounded least squares
+with a JAX Jacobian and fixed pixel errors. Normalize the spectrum by its
+mean on the surrounding pixels and multiply by norm + slope (nu-4360)/12.
+The eighth parameter, f, is free only in the mixed fit. Fit on 759 pixels
+outside 4357 to 4363 cm^-1. Score on 169 pixels from 4358 to 4362 cm^-1.
+The other 85 pixels are guards. All limits are in the observed frame.
+The all-pixel comparison is a separate diagnostic added after inspecting the
+prediction. This comparison includes both guards and the entire bandhead.
+
+In fit.npz, nu, flux, error, train and test describe the observed pixels.
+The parameter vectors base and mixed correspond to independent and prediction.
+The prefix all_ denotes the separate all-pixel fits. The arrays profile and
+trials give the surrounding-pixel refits at fixed positive scales. The
+interpolated arrays retain the predictions before direct scoring.
+Compute the residual as (flux - prediction) / error on the desired mask.
+
+Execution
+---------
+
+log10 VMR(CO), log10 VMR(H2O), log g, RV, vsini, norm, slope, f
+independent [-3.20237228e+00 -3.43967848e+00  5.16311082e+00  2.80344661e+01
+  1.43681384e+01  9.12713783e-01 -2.25033835e-02  0.00000000e+00]
+mixed [-3.20237228e+00 -3.43967848e+00  5.16311082e+00  2.80344661e+01
+  1.43681384e+01  9.12713783e-01 -2.25033835e-02  0.00000000e+00]
+Max interpolation error in pixel sigma 0.0
+all_independent [-3.22978193e+00 -3.45262586e+00  5.10034259e+00  2.80942217e+01
+  1.44999418e+01  9.14253783e-01 -1.91892214e-02  0.00000000e+00]
+all_mixed [-3.20532803e+00 -3.40748211e+00  5.21351303e+00  2.80658345e+01
+  1.44338998e+01  9.13583145e-01 -2.13601613e-02  1.00000000e-01]
+Max interpolation error in pixel sigma 1.0591204623182987e-13
+Fixed f 0.025 fit chi-square 2693.1574791645357
+Fixed f 0.05 fit chi-square 2698.245547414908
+Fixed f 0.075 fit chi-square 2704.8525821330445
+Fixed f 0.1 fit chi-square 2712.9865637977223
+train 759 chi-square 2689.577077953853 2689.577077953853 reduction 0.0
+test 169 chi-square 1579.4981421289986 1579.4981421289986 reduction 0.0
+all 1013 chi-square 4491.75657207616 3874.606584591378 reduction 617.1499874847823
+
+The two predictions coincide exactly. Allowing f to vary does not improve
+the prediction of the reserved bandhead in this setup. The full detector
+fit reduces chi-square at the upper boundary. Structured residuals remain.
+Neither fit establishes a nonzero physical rate or a detection significance.
+
+Numerical checks and sensitivity
+--------------------------------
+
+Nine tests passed on the pinned source, five for line mixing and four for
+the existing Voigt functions. The line mixing tests check detailed balance,
+zero coupling and pressure, invalid damping, an independent two-line inverse
+integrated over real velocities, invariance to line order, signed area below
+1e-10 in the synthetic pair and JAX gradients in T, P and the rate scale.
+The CO group and total CO cross sections stayed positive at all four trial
+scales on the calculation grid. At f = 0.05 increasing the quadrature from
+32 to 64 nodes changed the correction by at most 3.21e-10 of its peak
+absolute value across zero-based layers 1, 15, 28, 35 and 39.
+
+Additional diagnostic calculations use the surrounding-pixel independent
+parameters without refitting unless specified. Flux differences below are
+in units of the supplied error at each pixel. The mixing signal means the
+difference in predicted flux between f = 0.05 and zero.
+
+* Interpolation at f = 0.0625 versus direct evaluation gave a maximum
+  difference of 3.90e-7 across all pixels.
+* Replacing the 26 lines in the independent calculation by an explicit
+  Voigt sum plus a fresh PreMODIT calculation of the remaining lines gave
+  a maximum difference of 0.01125 and 0.00849 on the reserved interval.
+* A wider grid from 4340 to 4378 cm^-1 with 36864 points changed the
+  mixing signal by at most 0.000468. Absolute flux changed by up to 0.047
+  (RMS 0.00862), above the original 0.01 maximum target. This comparison
+  also changes the edge line list and rotational sampling.
+* Extending the coupled group to R(35) through R(70) at f = 0.05 changed
+  the flux by up to 0.659 across the detector and 0.185 in the reserved
+  interval. The group size is a physical truncation choice.
+* Scaling the CO diagonal widths by 0.90 and 1.10 in both calculations
+  while keeping a1 fixed changed the mixing signal by up to 0.146 and
+  0.130 respectively.
+* In a separate sensitivity fit, remove the slope from the seven shared
+  parameters and use a constant flux normalization. Refit both models
+  with the same bounds on the remaining parameters. The surrounding-pixel
+  fit selects f = 0.08251 with chi-square 3411.00 versus 3415.99 at zero.
+  This continuum fits the surrounding pixels much worse than the adopted
+  linear continuum. The change in the preferred scale illustrates the
+  dependence on nuisance modeling.
+
+External input SHA-256 digests relative to DATABASE
+--------------------------------------------------
+
+5077a3b1f01f7bc39aaefe7ce6870f1aff53fe0dd25268137e7fdbd59146ca06  ./CO/12C-16O/Li2015/12C-16O__H2.broad
+8ecf65cdfdc28546ff4afe80baf4abba1045f80c120cc199f268c0944e420b3d  ./CO/12C-16O/Li2015/12C-16O__Li2015.def
+0a6c56318875a4cf6bfc7f8aa9b5609865025c922bf0ccf42f6b017c1ed29b43  ./CO/12C-16O/Li2015/12C-16O__Li2015.pf
+83ca303698873576e985482227c33a7b93f119c5bb200f9e7e542273eb6804e1  ./CO/12C-16O/Li2015/12C-16O__Li2015.states.bz2
+20a9aa869fdede362300a26f818bad21130f1f2b73f477d38b2d39d8bb361410  ./CO/12C-16O/Li2015/12C-16O__Li2015.trans.bz2
+14f56ff889a474402136be721fcc286921a1b47ce5f7c3dff90af2d4c74b20e5  ./H2-H2_2011.cia
+4f0eb9cd69a1c383f53a1431495bae0c01a30a41cc1b8433c2d726763ff45431  ./H2-He_2011.cia
+a13eb7976c38b98d08bebcba5b18541a2019e0d6a100b7da33e6ddf17c8ad8dc  ./H2O/1H2-16O/POKAZATEL/1H2-16O__H2.broad
+50d2248b1fba7ac095b7306864c7a2556d24f989c58494c87ce16f83e7c50c87  ./H2O/1H2-16O/POKAZATEL/1H2-16O__POKAZATEL.def
+39441c486f09e50fcc450e85e321dff968a2db4e8a606af50ae346cb293dae39  ./H2O/1H2-16O/POKAZATEL/1H2-16O__POKAZATEL.pf
+72e9067baa46884ec7811be329d5e7710adc17f37ad60f8235df3b5ccfdac092  ./H2O/1H2-16O/POKAZATEL/1H2-16O__POKAZATEL.states.bz2
+30394eecc7d8e40bb536c9c6df117f685aafe36e0092e459eb627a8e907af71f  ./H2O/1H2-16O/POKAZATEL/1H2-16O__POKAZATEL__04300-04400.trans.bz2

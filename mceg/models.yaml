@@ -2,8 +2,8 @@ inventory_version: '0.1'
 scope: All packaged files under src/exojax, including coefficient and test data. This initial inventory maps the
   main scientific families and selected variants; it is not an exhaustive review of every branch, callback or external
   dataset. Only inspected API/model-boundary files are classified. Other files remain visible as unreviewed, and
-  uncontracted families retain explicit gaps. The linked contracts cover selected shared definitions and a local
-  retrieval method (OrthRAMP). Research examples, observation-specific priors/likelihoods and external
+  uncontracted families retain explicit gaps. The linked contracts cover selected shared definitions,
+  a direct line mixing correction and OrthRAMP. Research examples, observation-specific priors/likelihoods and external
   downloads are outside the scan roots. File hashes identify an inspection snapshot, not an execution or scientific
   judgment.
 source_roots:
@@ -203,6 +203,10 @@ files:
     role: model
     note: API and model-boundary inspection identifies opacity.diffgrid. Detailed scientific review remains pending;
       this hash is not validation.
+  src/exojax/opacity/line_mixing.py:
+    sha256: c478552a0515418e8b1faa9284cb51ef767dd2c13804b29f5f6508e763d383d6
+    role: model
+    note: Detailed balance and a signed cross section correction for a supplied group. Line selection and the trial rate scale belong to the application.
   src/exojax/opacity/lpf/lpf.py:
     sha256: fd73cc4f6c5d46e25b701d22d93db3c17ce1e7d3e0fdd22584817761f1347a3c
     role: model
@@ -424,6 +428,16 @@ models:
   - path: src/exojax/database/core/broadening.py
     symbol: gamma_hitran
   contracts: []
+- id: exojax.opacity.line_mixing
+  description: Small-group LTE line mixing with a symmetric relaxation matrix and a shared Doppler velocity.
+  bindings:
+  - path: src/exojax/opacity/line_mixing.py
+    symbol: meg_coupling
+  - path: src/exojax/opacity/line_mixing.py
+    symbol: delta_xsvector
+  contracts:
+  - path: mceg/contracts/line_mixing.yaml
+    model_id: exojax.opacity.line_mixing
 - id: exojax.opacity.lpf
   description: Direct Voigt line summation. The family contract records the common line law; custom JVPs and implementation
     error bounds remain separate review targets.

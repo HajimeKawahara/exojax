@@ -12,6 +12,7 @@ retrieval model. Known uncovered families remain visible.
 | --- | --- | --- |
 | [Planck](contracts/planck.yaml) | Ordinary-frequency and wavenumber Planck intensity and hemispheric flux | `piB` and `piBarr` return flux per inverse centimetre; use the kernel's actual effective constants. |
 | [LTE line opacity](contracts/lte_line_opacity.yaml) | LTE line-strength scaling, line widths, normalized profiles and a line contribution | Per-absorber cross sections differ from volume extinction. LPF, MODIT and PreMODIT have distinct numerical approximations and evidence scopes. |
+| [Line mixing](contracts/line_mixing.yaml) | Couple a small group of LTE lines | Add the signed difference to the full independent cross section before radiative transfer. |
 | [Atmospheric columns](contracts/atmospheric_columns.yaml) | Cross section times absorber column, pressure columns, CIA and hydrostatic conventions | Mass and volume mixing ratios have different denominators. The CIA pair convention introduces no extra factor of one half. |
 | [Thermal emission](contracts/thermal_emission.yaml) | Plane-parallel pure absorption, a supplied source and boundary conditions | When `ArtEmisPure` supplies `piBarr`, internal intensity is pi-scaled and angular flux integration uses a factor of two. |
 | [Transmission](contracts/transmission.yaml) | Spherical chords, blocked area and radius normalization | `ArtTransPure.run` returns `(R_transit / R_bottom)**2`; stellar normalization for transit depth is a separate step. |
@@ -29,16 +30,53 @@ does not certify that every scientific assumption has been discovered.
 The [initial coverage report](evidence/coverage.json) links 23 of 65 variants
 to six contracts. The RCE contract adds five links covering the host and device
 solvers, both implicit derivative implementations and the likelihood adapter.
-OrthRAMP adds one retrieval model with its own contract. In total, 29 of
-66 variants have a contract and 37 have none.
-All 66 model-boundary reviews remain pending. Contract coverage alone cannot
-establish scientific support.
+OrthRAMP and line mixing each add one model with a local contract. In total,
+30 of 67 variants have a contract and 37 have none. Contract coverage alone
+cannot establish scientific support.
 
 The [RCE comparisons](evidence/rce_samples.json) cover ten synthetic
 float64 cases. The [admission tests](evidence/rce_admission.json) check how
 the likelihood adapter handles prior exclusions, numerical failures and
 invalid derivatives. Atmospheric choices and retrieval decisions belong
 in the application that supplies them.
+
+## Line mixing at the CO bandhead
+
+The [contract](contracts/line_mixing.yaml) specifies a small group of coupled
+lines. The first case uses the 26 transitions R(40) through R(65) of the
+$^{12}\mathrm{C}^{16}\mathrm{O}$ first overtone ($v=0\to2$) and reserves the
+bandhead in Luhman 16A detector 1 for prediction.
+
+Keep the entire line list in PreMODIT. For each layer, add the change in
+cross section on the same fine grid before computing optical depth.
+
+$$
+\sigma_{\rm total}=\sigma_{\rm PreMODIT}
++\left(\sigma_{\rm group}^{\rm mix}-\sigma_{\rm group}^{\rm independent}\right).
+$$
+
+The CO example selects transitions by quantum numbers. A separate collision
+model builds the off-diagonal terms from lower-state energy gaps and detailed
+balance. Both profiles share the same diagonal widths and Doppler velocities.
+The resolvent identity gives the difference with one complex solve per
+velocity and wavenumber. Other bands can supply their own lines and couplings.
+
+The [example](../examples/luh16a_line_mixing.py) fits the surrounding
+spectrum and predicts 169 pixels at 4358–4362 cm⁻¹ in the observed frame.
+The fit selects zero coupling, so both predictions have the same
+$\chi^2=1579.50$. A separate fit to all 1013 pixels reaches the upper
+limit $f=0.10$ and lowers $\chi^2$ from 4491.76 to 3874.61. Neither
+boundary solution measures a collision rate.
+
+The [run record](evidence/line_mixing/run.txt) gives the input hashes,
+numerical checks and settings. The [saved arrays](evidence/line_mixing/fit.npz)
+contain masks, parameters and predictions for the [figure](../documents/figures/luh16a_line_mixing.png).
+Run the following checks from the repository root.
+
+```sh
+python -m mceg check mceg/contracts/line_mixing.yaml --decision exojax.lm.integration --root .
+python -m pytest -q --confcutdir=tests/mceg_metadata tests/mceg_metadata/test_records.py -k line_mixing
+```
 
 ## Separable inspection
 

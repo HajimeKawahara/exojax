@@ -141,6 +141,16 @@ def test_orthramp_comparison_at_recorded_revision(assessment_id, historical_root
     assert_native_review_checks(report, assessment)
 
 
+def test_line_mixing_at_recorded_revision(historical_root):
+    path = CONTRACTS / "line_mixing.yaml"
+    contract = load_contract(path)
+    assert {a.claim for a in contract.assessments} == {c.id for c in contract.claims}
+    for assessment in contract.assessments:
+        root = historical_root(contract, assessment.subject)
+        report = check_contract(path, {}, assessment.id, root=root)
+        assert_native_review_checks(report, assessment)
+
+
 @pytest.mark.parametrize("digest", ["0" * 64, None], ids=["changed_artifact", "removed_artifacts"])
 def test_recorded_contradiction_does_not_hide_artifact_defects(tmp_path, digest, historical_root):
     path = CONTRACTS / "spectral_observation.yaml"
