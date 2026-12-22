@@ -333,14 +333,15 @@ files:
     note: API and model-boundary inspection identifies spectral.constants. Detailed scientific review remains pending;
       this hash is not validation.
   src/exojax/utils/information.py:
-    sha256: 6c1e937709f7c29cc44fd4ec317bbf3db43fb0cf79df776832041013a87a6165
+    sha256: b3c7018cfdcd5c8e5abcdbcd2b3c840693dc09216141998f6ab47d0d205b4ba3
     role: model
-    note: OrthRAMP scores one candidate at a time. The comparison wrapper selects free parameters at a shared reference.
-      The historical review excludes the Gaussian baseline extension and the separate Gaussian posterior forecast.
+    note: Compatibility functions delegate scoring, scenario comparison and Gaussian constraints to the optional
+      orthramp package. The historical review covers the recorded ExoJAX implementation and excludes the separate
+      linear Gaussian forecast, which remains local.
   src/exojax/utils/orthramp_windows.py:
-    sha256: 4f1a7732be420815b55538d9581110d1ecfbd7987468a529b52558ef9eab770d
+    sha256: 157b8135263c613305e3bd325a8520ab25502ca8d4eac30152ca438e1f574d54
     role: model
-    note: Select disjoint spectral windows by projected response power at fixed reference parameters.
+    note: The compatibility function delegates window selection to the optional orthramp package.
   src/exojax/__init__.py:
     sha256: f8bef220648b129cd61146b0df2a0262e1ae82b0a3be3d454b4e26a41dadb303
     role: support
@@ -357,7 +358,8 @@ files:
       coefficient encoding, constants and evaluation conventions; does not evaluate opacity or establish scientific accuracy.
 models:
 - id: exojax.retrieval.orthramp
-  description: OrthRAMP predicts local chi-square improvements under fixed noise and selects diagnostic windows by projected response power.
+  description: ExoJAX forwards candidate scoring and diagnostic window selection to standalone OrthRAMP.
+    The contract records the earlier ExoJAX implementations at their pinned revisions.
   bindings:
   - path: src/exojax/utils/information.py
     symbol: orthramp

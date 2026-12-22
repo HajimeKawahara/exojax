@@ -10,6 +10,21 @@ readjust. It projects the weighted residual and each candidate response off
 the fitted model's Jacobian, then estimates the reduction in χ² for one
 addition at a time. Positive Δχ² means improvement.
 
+## Install OrthRAMP
+
+[OrthRAMP](https://github.com/HajimeKawahara/orthramp) is a separate package.
+For the HF search and the model-based window selection, install the tested
+revision from the root of this checkout.
+
+```sh
+python -m pip install -r examples/requirements-orthramp.txt
+```
+
+Import the functions directly from `orthramp`. Existing imports from
+`exojax.utils.information` and `exojax.utils.orthramp_windows` also work
+with the package installed. The separate `linear_gaussian_diagnostics`
+forecast stays in ExoJAX and requires no additional installation.
+
 ## Can OrthRAMP recover HF when its strongest feature is hidden?
 
 The [runnable HF example](luh16_orthramp.py) adapts the model of
@@ -86,8 +101,7 @@ allows a quadratic continuum and a velocity shift in each window.
 
 ```python
 import numpy as np
-from exojax.utils.information import orthramp
-from exojax.utils.orthramp_windows import select_orthramp_windows
+from orthramp import orthramp, select_orthramp_windows
 
 # Evaluate all derivatives at the reference model, with the candidate absent.
 stats = orthramp(np.zeros_like(wave), jacobian, responses, sigma)
@@ -147,7 +161,7 @@ The caller supplies the bound in the same units as the candidate amplitude.
 
 ```python
 import jax.numpy as jnp
-from exojax.utils.information import orthramp
+from orthramp import orthramp
 
 stats = orthramp(residual, jacobian, responses, sigma, nonnegative=True)
 a = jnp.minimum(stats["amplitude"], upper_bound)
@@ -172,12 +186,12 @@ python documents/figures/orthramp_luhman16b.py
 ```
 
 To repeat the model-based selection and verify the 18 projected gains at
-three widths, use the checkout with NumPy and Matplotlib. This reads the
+three widths, use OrthRAMP with NumPy and Matplotlib. This reads the
 [saved responses and predictions](../mceg/evidence/orthramp/windows.txt)
 and regenerates the six panels without recomputing the opacities.
 
 ```sh
-PYTHONPATH=src python documents/figures/orthramp_luhman16b_windows.py
+python documents/figures/orthramp_luhman16b_windows.py
 ```
 
 To run the HF comparison, follow the cache, CIA and HITRAN CO₂ instructions

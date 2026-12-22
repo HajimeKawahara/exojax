@@ -26,6 +26,12 @@ inventory, shared Planetlib definitions, implementation conventions and scoped
 evidence. Their inspection and comparison tests are separate from numerical
 runtime dependencies and ordinary package development.
 
+The [Luhman 16B example](examples/luh16_orthramp.md) uses
+[OrthRAMP](https://github.com/HajimeKawahara/orthramp), now a separate
+package, to rank candidate absorbers. See the
+[installation instructions](examples/luh16_orthramp.md#install-orthramp)
+to run the example or use the existing ExoJAX OrthRAMP functions.
+
 ## License
 
 🐈 Copyright 2020-2026 ExoJAX contributors. ExoJAX is publicly available under the MIT license.

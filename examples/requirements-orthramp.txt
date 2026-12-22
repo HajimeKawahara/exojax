@@ -1,0 +1,2 @@
+# Optional dependency for the Luhman 16B proposal and window selection examples.
+orthramp @ git+https://github.com/HajimeKawahara/orthramp.git@a235cc8a3ca218d24a8be9a3053dfd9442d84033

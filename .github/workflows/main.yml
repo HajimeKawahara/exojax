@@ -57,6 +57,10 @@ jobs:
           # Install test runner and any test-only deps if needed
           pip install pytest
 
+      - name: Exercise the optional OrthRAMP integration on Python 3.12
+        if: matrix.python-version == '3.12'
+        run: python -m pip install -r examples/requirements-orthramp.txt
+
       # Run pytest and always produce a JUnit XML report
       - name: Run pytest
         env:

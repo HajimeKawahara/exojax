@@ -147,9 +147,12 @@ contracts needs no Planetlib checkout. Rebuilding requires the fixed checkout
 selected by the dedicated workflow.
 
 **OrthRAMP** (Orthogonal Residual Analysis for Model Proposals) has a standalone
-local contract. `exojax.utils.information.orthramp` scores candidate extensions
-using the residual and responses orthogonal to the fitted model's tangent space.
-The original name `normal_space_diagnostics` remains an alias.
+local contract. The current ExoJAX entry points forward calls to the
+[OrthRAMP package](https://github.com/HajimeKawahara/orthramp).
+The [example](../examples/luh16_orthramp.md#install-orthramp) explains how
+to install it. The original name `normal_space_diagnostics` remains an alias.
+The assessments below cover the historical ExoJAX revisions in the contract.
+Checking them requires no OrthRAMP installation.
 The [OrthRAMP run](evidence/orthramp/run.txt) and the
 [original run](evidence/normal_space/run.txt) share a claim and observing
 context. Each assessment retains its own implementation revision and evidence.
