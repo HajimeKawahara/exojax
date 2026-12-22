@@ -7,7 +7,7 @@ model:
     from a small group of coupled lines before converting to optical depth.
   implementation: &solver
     repository: https://github.com/HajimeKawahara/exojax
-    revision: 0e5c9e416bcc84c703b7ac2d17b88b971cc65cf0
+    revision: b6e0d742512f4b9fb1cc79758ada876047b251a8
     entry_points:
     - src/exojax/opacity/line_mixing.py:meg_coupling
     - src/exojax/opacity/line_mixing.py:delta_xsvector
@@ -17,7 +17,8 @@ subjects:
   implementation: *solver
   selected_files:
     src/exojax/opacity/line_mixing.py: c478552a0515418e8b1faa9284cb51ef767dd2c13804b29f5f6508e763d383d6
-    examples/luh16a_line_mixing.py: 15afd05d28b1d698cb2568ebcc0e23acb12810f91e62689e500e07a73d2970b6
+    examples/luh16a_line_mixing.py: 48af22db410516ef5205b576d6a42841ea622e341c6e289ae2be0af9a82bf209
+    tests/integration/offline/examples/test_luh16a_line_mixing.py: 0a4fd548d2636fdac59a58d1b84b2eee71514165fdb29b7432d6228366c27cf0
     tests/unittests/opacity/test_line_mixing.py: 67d409195db6444893c3984672fab688419b7edbf3827fdc24f8f86c28d8cd83
 - id: exojax.lm.baseline
   implementation:
@@ -41,6 +42,7 @@ contexts:
     broadening: H2 at total pressure in bar, as in the single-broadener ExoMol baseline
     grid: 4342 to 4376 cm^-1 with 16384 log-spaced points including margins
     precision: float64 and complex128
+# Retain the original detector setup for the initial decision snapshot.
 - id: exojax.lm.luh16a
   scope: Prediction test on the original Luhman 16A CRIRES detector 1 pixels.
   settings:
@@ -55,6 +57,23 @@ contexts:
     rate: a1(T) = f 0.0688 (296 K/T)^0.65 cm^-1/bar with a2 = a3 = 1 and a4 = 0
     free: CO and water VMR, log g, RV, projected rotation, linear normalization and optionally f in [0, 0.10]
     diagnostic: Repeat on all 1013 pixels, including both guard intervals. This fit cannot test prediction.
+- id: exojax.lm.yama_chip1
+  scope: Luhman 16A detector 1 using the ExoMol CO power-law medians from Yama et al. (2026).
+  settings:
+    data: sample_emission_spectrum(noise=None) with the chip 1 cuts in examples/luh16_write_spectrum.py
+    selection: Observed wavelength above 22880 Angstrom, excluding 22898 to 22900.5 Angstrom
+    fit: 711 points outside 4357 to 4363 cm^-1
+    test: 169 points at 4358 to 4362 cm^-1, approximately 2.29253 to 2.29463 microns in the observed frame
+    guard: 85 points enter neither the fit nor the prediction score
+    diagnostic: Refit both models to all 965 retained pixels
+    grid: 8192 log-spaced points from 4345 to 4373 cm^-1
+    atmosphere: 101 layers from 1e-4 to 100 bar, T = 1293 (P/bar)^0.109 K, eight streams
+    gases: ExoMol Li2015 CO, POKAZATEL water, MM methane and Coxon-Hajig HF with H2 widths at total pressure
+    continuum: H2-H2 and H2-He CIA, residual H2 to He mass ratio 0.74 to 0.25, Gaussian gray cloud with C=500 and width 0.3 dex
+    inference: Two starting points for bounded posterior optimization with the gravity prior and bounds in Yama et al. Table 1
+    observation: Quadratic limb darkening, rigid rotation, R=100000, RV sampling and one model mean and scalar normalization per detector
+    covariance: Squared-exponential Gaussian process in Angstrom plus pixel variances, fitted separately for each model
+    mixing: R(40) to R(65), a1 = f 0.0688 (296 K/T)^0.65 cm^-1/bar with f in [0, 0.10], a2=a3=1 and a4=0
 - id: exojax.lm.solver_tests
   scope: Single line and synthetic coupled pair on CPU.
   settings:
@@ -67,7 +86,7 @@ assumptions:
     Narrow band, one isotopologue per group, LTE, impact broadening and a common
     molecular velocity. Use the same centers, pressure widths, mass, partition
     function and strength convention in both direct profiles and the baseline.
-    The first case omits pressure shifts and natural widths throughout.
+    Both direct CO profiles omit pressure shifts and natural widths.
   evidence: [exojax.lm.base, exojax.lm.theory]
 limitations:
 - statement: >-
@@ -80,6 +99,11 @@ limitations:
     cannot establish H2 or He rates for v=0 to 2. The trial shape below tests
     sensitivity. A flux improvement alone cannot identify collision rates.
   evidence: [exojax.lm.hot_band, exojax.lm.data]
+- statement: >-
+    These are conditional fits to chip 1 with a fixed temperature profile. The
+    published temperature medians use data including this chip. The withheld
+    interval was previously examined. Both mixed fits reach the rate bound.
+  evidence: [exojax.lm.yama, exojax.lm.observation]
 domains:
 - kind: numerical_evaluation
   status: documented
@@ -227,10 +251,10 @@ claims:
   - {id: exojax.lm.relaxation, revision: '1'}
   - {id: exojax.lm.correction, revision: '1'}
 - id: exojax.lm.prediction
-  revision: '1'
+  revision: '2'
   kind: physical_validation
-  statement: Including line mixing lowers the held-out bandhead chi-square in Luhman 16A.
-  scope: Fit only the 759 surrounding pixels and compare predictions on the 169 reserved pixels.
+  statement: The fit with mixing increases the conditional log likelihood on the reserved Luhman 16A pixels.
+  scope: The specified chip 1 calculation with 711 surrounding pixels and the adopted temperature profile only.
   equations: *equations
 follow_ups:
 - id: exojax.lm.refine
@@ -242,7 +266,7 @@ follow_ups:
 - id: exojax.lm.calibrate
   target_kind: claim
   target: exojax.lm.prediction
-  revision: '1'
+  revision: '2'
   action: Constrain CO transfer with independent H2 and He measurements and test sensitivity to the atmosphere and truncation.
   completion: Evaluate a separately calibrated model on fresh data with a specified noise model and report any boundary solutions.
 evidence:
@@ -347,28 +371,38 @@ evidence:
   artifacts:
   - &run
     source: mceg/evidence/line_mixing/run.txt
-    sha256: 7b3e02d353a4ccadf1d0ee01198c40e50498aee029a32d24b521f20d0a382e85
+    sha256: 5e8163484cfd9eb6a9b9cfa5df7b54d4483fa96fb9646928cc36a5ee96e147c6
   provenance:
     role: primary
     location: Numerical checks in the run record
     inspection: inspected
     note: Pair tests exercise the solver independently of the astronomical fit.
+- id: exojax.lm.yama
+  kind: literature
+  summary: Physical model, prior bounds and correlated noise model for CRIRES spectra.
+  scope: Power-law ExoMol CO parameters for Luhman 16A.
+  sources: ['https://doi.org/10.3847/1538-4357/ae231d', 'https://arxiv.org/html/2511.23018v2']
+  provenance:
+    role: primary
+    location: Yama et al. (2026), Sections II to IV, Tables 1 and 2, Equations 1 to 13
+    inspection: partial
+    note: Use the chip 1 spectrum only and optimize at fixed T(P). The trial coupling is specific to this example.
 - id: exojax.lm.observation
   kind: observation
   subject: exojax.lm.source
-  context: exojax.lm.luh16a
-  summary: Both models predict identical bandhead fluxes. Fitting the full detector selects the upper bound instead.
-  scope: Conditional on the trial law, fixed thermal structure and supplied diagonal errors.
+  context: exojax.lm.yama_chip1
+  summary: Both optimization windows select the upper bound on f. The independent and mixed spectra are distinct.
+  scope: Conditional on the trial law, fixed thermal structure and fitted noise model.
   sources: [mceg/evidence/line_mixing/run.txt, mceg/evidence/line_mixing/fit.npz]
   artifacts:
   - *run
   - source: mceg/evidence/line_mixing/fit.npz
-    sha256: 451bb8d0c563ed92ee249e7d67ee816142d8083bbd304735264a4b679dac21c9
+    sha256: 04069a04bc2e470d74fddd3871e11c61d4d14728a41c6902a675c080c6181362
   provenance:
     role: primary
     location: Parameter arrays, masks, measured spectra and predictions in fit.npz
     inspection: inspected
-    note: The independent and mixed fits share the same nuisance parameters and bounds. The full detector fit is exploratory.
+    note: The two models refit the same nuisance parameters separately. The whole-chip comparison includes the reserved data.
 assessments:
 - id: exojax.lm.solver_review
   kind: evidence_support
@@ -396,17 +430,18 @@ assessments:
   kind: evidence_support
   origin: reviewed
   claim: exojax.lm.prediction
-  claim_revision: '1'
+  claim_revision: '2'
   subject: exojax.lm.source
-  context: exojax.lm.luh16a
+  context: exojax.lm.yama_chip1
   method:
     id: exojax.lm.reserve
-    revision: '1'
-    description: Compare the sum of squared standardized residuals at frozen fit parameters.
+    revision: '2'
+    description: Subtract the training log likelihood from the joint log likelihood at the training optimum, including the log determinant.
   equation_pins: *pins
   binding_pins: *functions
-  evidence: [exojax.lm.data, exojax.lm.observation]
-  status: contradicted
+  evidence: [exojax.lm.data, exojax.lm.yama, exojax.lm.observation]
+  status: supported
   reasons:
-  - The surrounding spectrum selects f = 0. The two predictions give equal chi-square of 1579.50 on 169 pixels.
-  - Fitting all pixels lowers chi-square from 4491.76 to 3874.61 at f = 0.10, the upper bound. This fit includes the reserved data.
+  - Twice the conditional log likelihood gain is 35.08 on the 169 reserved pixels. The physical flux RMS falls from 0.01591 to 0.01349.
+  - The separate whole-chip fit gives an in-sample gain of 29.25 on the same twice-log-likelihood scale.
+  - The mixed solutions reach f = 0.10. This conditional comparison cannot identify a collision rate or its detection significance.

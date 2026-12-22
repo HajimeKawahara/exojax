@@ -61,12 +61,15 @@ balance. Both profiles share the same diagonal widths and Doppler velocities.
 The resolvent identity gives the difference with one complex solve per
 velocity and wavenumber. Other bands can supply their own lines and couplings.
 
-The [example](../examples/luh16a_line_mixing.py) fits the surrounding
-spectrum and predicts 169 pixels at 4358–4362 cm⁻¹ in the observed frame.
-The fit selects zero coupling, so both predictions have the same
-$\chi^2=1579.50$. A separate fit to all 1013 pixels reaches the upper
-limit $f=0.10$ and lowers $\chi^2$ from 4491.76 to 3874.61. Neither
-boundary solution measures a collision rate.
+The [example](../examples/luh16a_line_mixing.py) fixes the temperature
+profile at the ExoMol CO power-law medians of
+[Yama et al. (2026)](https://arxiv.org/html/2511.23018v2). Each model
+fits 711 surrounding pixels with a Gaussian process for correlated noise.
+On 169 reserved pixels at 2.29253–2.29463 μm, mixing reduces the relative
+flux RMS from 0.01591 to 0.01349. Twice the conditional log likelihood
+gain is 35.08. A separate fit to all 965 pixels gives an in-sample gain
+of 29.25 on the same scale. Both mixed fits reach the upper limit
+$f=0.10$. This exploratory comparison cannot determine a collision rate.
 
 The [run record](evidence/line_mixing/run.txt) gives the input hashes,
 numerical checks and settings. The [saved arrays](evidence/line_mixing/fit.npz)

@@ -1,134 +1,148 @@
-CO bandhead line mixing in Luhman 16A
+CO bandhead comparison in Luhman 16A
 =====================================
 
-ExoJAX 0e5c9e416bcc84c703b7ac2d17b88b971cc65cf0
+ExoJAX b6e0d742512f4b9fb1cc79758ada876047b251a8
 Linux CPU, Python 3.12.7, JAX and jaxlib 0.6.2, NumPy 2.1.0, SciPy 1.14.1,
-RADIS 0.17.1, vaex-core 4.19.0. Float64 and complex128 throughout.
+RADIS 0.17.1, vaex-core 4.19.0, Zarr 3.2.1. Float64 and complex128.
 
-Run from the repository root with the external files listed below in DATABASE.
-Use a CO cache built with optional quantum states. Rebuild the cache in a new
-directory if it lacks vibrational labels. The fit uses the bundled detector 1
-data, the original error column and the existing telluric mask, with no added
-noise. The database files and generated caches stay outside the archive.
+Run in the repository root with the external files listed below in DATABASE.
+Use a CO cache built with optional quantum states. The methane cache comes
+from the MM calculation in examples/luh16_write_spectrum.py. The command
+permits the older cache version for this recorded run. The plot reads the
+archive in mceg/evidence/line_mixing. To redraw a new run, supply its path
+as --output mceg/evidence/line_mixing/fit.npz.
 
 export PYTHONPATH=src JAX_PLATFORMS=cpu JAX_ENABLE_X64=1
-export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
-python -m pytest -q tests/unittests/opacity/test_line_mixing.py tests/unittests/opacity/lpf/test_lpf.py
-python examples/luh16a_line_mixing.py DATABASE --workers 10 --output fit.npz
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+python -m pytest -q tests/unittests/opacity/test_line_mixing.py tests/unittests/opacity/lpf/test_lpf.py tests/integration/offline/examples/test_luh16a_line_mixing.py
+python examples/luh16a_line_mixing.py DATABASE --workers 12 --allow-version-mismatch --output fit.npz
 python documents/figures/luh16a_line_mixing.py
 
-The figure script reads the archived fit.npz next to this record. The
-branch.ipynb notebook uses the same CO input to plot the layer example.
+Adaptation of Yama et al. (2026), ApJ 997, 118
+----------------------------------------------
 
-Model and comparison
---------------------
+https://doi.org/10.3847/1538-4357/ae231d
+https://arxiv.org/html/2511.23018v2
 
-Use all active Li2015 12C-16O lines on a log grid covering 4342 to 4376
-cm^-1 at 16384 points. Select the 26 distinct 2 <- 0 R(40) through R(65)
-transitions from this list in order of lower J. H2 widths at total pressure,
-no natural widths or pressure shifts. POKAZATEL water uses a 1e-29 cutoff
-at 1800 K. Both PreMODIT calculations use diffmode 1, a 500 to 2100 K
-automatic range and manual broadening resolution 0.2. Use H2-H2 and H2-He
-CIA with number fractions 6/7 and 1/7 and a mean mass of 2.3 u.
-ArtEmisPure uses 40 layers from 1e-4 to 100 bar, T = 1293 (P/bar)^0.098 K.
-Apply rigid rotation, Gaussian broadening at R = 100000 and RV sampling.
+Use the ExoMol CO power-law case of Table 2. The analysis here optimizes
+the conditional posterior on detector 1 at the published median temperature
+profile. The paper infers the atmosphere jointly on four detectors by NUTS.
+The trial collision law and the split into prediction and fitting pixels
+are specific to the present comparison. The published medians use data
+including this detector. The bandhead has been inspected in previous fits.
+This is an exploratory prediction check.
 
-Adopt positive amplitudes and the exponential gap limit of MEG with a2 = a3
-= 1 and a4 = 0. Set a1 = f 0.0688 (296 K/T)^0.65 cm^-1/bar and constrain
-f to [0, 0.10]. This is a trial rate law. The damping matrix remains
-positive definite in every layer at 0.10. The singular limit for this
-specific group and temperature profile is near 0.135 in the deepest layer.
-Use 32 shifted standard-normal quadrature nodes. Interpolate the change in
-cross section in f through 0, 0.025, 0.050, 0.075 and 0.100 during fitting.
-Score the final solutions using direct solves or the exact zero limit.
+Start from sample_emission_spectrum(noise=None) and apply the chip 1 cuts
+in examples/luh16_write_spectrum.py to the 1013 retained pixels. Keep
+wavelengths above 22880 Angstrom and exclude 22898 to 22900.5 Angstrom.
+Of the 965 remaining pixels, fit 711 outside 4357 to 4363 cm^-1. Reserve
+169 at 4358 to 4362 cm^-1 (2.29253 to 2.29463 microns in the observed
+frame). Exclude 85 guard pixels from both sets. The second comparison
+refits all 965 pixels. The plot orders both physical spectra by increasing
+observed wavelength and omits the GP residual correction.
 
-Optimize seven nuisance parameters in both models by bounded least squares
-with a JAX Jacobian and fixed pixel errors. Normalize the spectrum by its
-mean on the surrounding pixels and multiply by norm + slope (nu-4360)/12.
-The eighth parameter, f, is free only in the mixed fit. Fit on 759 pixels
-outside 4357 to 4363 cm^-1. Score on 169 pixels from 4358 to 4362 cm^-1.
-The other 85 pixels are guards. All limits are in the observed frame.
-The all-pixel comparison is a separate diagnostic added after inspecting the
-prediction. This comparison includes both guards and the entire bandhead.
+Use 101 layers from 1e-4 to 100 bar with T = 1293 (P/bar)^0.109 K and
+eight-stream emission. Use a Gaussian gray cloud with C=500 and width
+0.3 dex per Eq. 6. Assign the remaining gas after the four fitted volume
+fractions to H2 and He in mass ratio 0.74 to 0.25. Recompute the mean
+molecular mass and both CIA terms at every evaluation. Use quadratic
+limb darkening, rigid rotation, Gaussian response at R=100000, RV sampling
+and F/(A1 mean(F)) over chip 1. The mean uses only model values.
 
-In fit.npz, nu, flux, error, train and test describe the observed pixels.
-The parameter vectors base and mixed correspond to independent and prediction.
-The prefix all_ denotes the separate all-pixel fits. The arrays profile and
-trials give the surrounding-pixel refits at fixed positive scales. The
-interpolated arrays retain the predictions before direct scoring.
-Compute the residual as (flux - prediction) / error on the desired mask.
+Use all 198 active Li2015 CO lines and 146431 POKAZATEL water lines on
+8192 log-spaced points over 4345 to 4373 cm^-1. The water cutoff is 1e-29
+at 1800 K. PreMODIT uses diffmode 1, 450 to 2200 K automatic range and
+manual broadening resolution 0.2. Calculate the four Coxon-Hajig HF lines
+with OpaDirect. Line widths use H2 at total pressure. Interpolate MM
+methane linearly from a 4500 point PreMODIT cache spanning 4262.90 to
+4371.58 cm^-1. This covers the retained chip including Doppler and spin
+margins. Set small negative methane sidelobes in the tenuous upper layers
+to zero before interpolation. The cache defines the resolution of this
+trace component even on a finer model grid.
 
-Execution
----------
+Take the 26 transitions R(40) through R(65) from the active CO list by
+lower J. Use positive amplitudes, no CO shifts or natural widths and
+a1 = f 0.0688 (296 K/T)^0.65 cm^-1/bar, a2 = a3 = 1 and a4 = 0.
+Use 32 shifted standard-normal quadrature nodes. Interpolate the CO
+correction in f through 0, 0.025, 0.050, 0.075 and 0.100 during fitting.
+Evaluate the final solutions directly, reusing the exact nodes.
 
-log10 VMR(CO), log10 VMR(H2O), log g, RV, vsini, norm, slope, f
-independent [-3.20237228e+00 -3.43967848e+00  5.16311082e+00  2.80344661e+01
-  1.43681384e+01  9.12713783e-01 -2.25033835e-02  0.00000000e+00]
-mixed [-3.20237228e+00 -3.43967848e+00  5.16311082e+00  2.80344661e+01
-  1.43681384e+01  9.12713783e-01 -2.25033835e-02  0.00000000e+00]
-Max interpolation error in pixel sigma 0.0
-all_independent [-3.22978193e+00 -3.45262586e+00  5.10034259e+00  2.80942217e+01
-  1.44999418e+01  9.14253783e-01 -1.91892214e-02  0.00000000e+00]
-all_mixed [-3.20532803e+00 -3.40748211e+00  5.21351303e+00  2.80658345e+01
-  1.44338998e+01  9.13583145e-01 -2.13601613e-02  1.00000000e-01]
+Inference and stored arrays
+----------------------------
+
+Use two L-BFGS-B starts with the Table 1 bounds and a truncated log g
+prior of 4.93 +/- 0.09. The numerical q1 floor is 1e-8. Each model fits
+its own GP variance and length in Angstrom using Eqs. 11 to 13, including
+the log determinant and pixel variances. All parameter logs are base 10.
+The printed scores are log likelihoods without the prior. For the reserved
+pixels evaluate log p(test, train) - log p(train) at the training optimum.
+Quoted RMS values use observed minus modeled relative flux. No GP mean is
+added to the model.
+
+The fit.npz arrays nu, wavelength_um, flux, error, train and test describe
+the data. base and mixed hold the two training optima. independent and
+prediction give the two spectra. interpolated records the polynomial
+evaluation for comparison with the direct solution. The prefix all_
+identifies quantities from the separate whole-chip fits.
+
+log10 VMR (CO, water, methane, HF), log g, RV, vsini, log Pc, q1, q2, A1, log GP variance, log GP length, f
+independent [-3.05491127 -3.35235806 -5.11085771 -7.14043761  4.95930441 28.02214094
+ 18.66666235  1.54560086  1.          0.99304069  1.11014081 -4.17281687
+ -0.64908178  0.        ]
+mixed [-3.06315495 -3.35899354 -5.11004286 -7.13379586  4.95851839 28.03298794
+ 18.53455011  1.55187776  1.          0.97162576  1.1096697  -4.17547843
+ -0.64973623  0.1       ]
+all_independent [-3.14222951 -3.39168583 -5.0649155  -7.13989957  4.99057149 28.08480685
+ 17.53572317  1.64979786  1.          0.74782611  1.10854956 -4.06663821
+ -0.60990443  0.        ]
+all_mixed [-3.16669968 -3.40946194 -5.08572468 -7.16615407  4.99815222 28.04708048
+ 17.3455051   1.67820769  1.          0.70594022  1.10854726 -4.12054647
+ -0.63717987  0.1       ]
+Max interpolation error in pixel sigma 9.745209783850397e-14
 Max interpolation error in pixel sigma 1.0591204623182987e-13
-Fixed f 0.025 fit chi-square 2693.1574791645357
-Fixed f 0.05 fit chi-square 2698.245547414908
-Fixed f 0.075 fit chi-square 2704.8525821330445
-Fixed f 0.1 fit chi-square 2712.9865637977223
-train 759 chi-square 2689.577077953853 2689.577077953853 reduction 0.0
-test 169 chi-square 1579.4981421289986 1579.4981421289986 reduction 0.0
-all 1013 chi-square 4491.75657207616 3874.606584591378 reduction 617.1499874847823
+train independent log L 2342.7895496545852 flux RMS 0.010906686959544368
+train prediction log L 2343.2148341178836 flux RMS 0.010894883937474318
+train 711 twice the log likelihood gain 0.8505689265966794
+test independent log L 531.4259153134512 flux RMS 0.015910219351491624
+test prediction log L 548.9678509985047 flux RMS 0.01348672739109541
+test 169 twice the log likelihood gain 35.08387137010686
+all independent log L 3157.213054289432 flux RMS 0.011796211254185406
+all prediction log L 3171.8393326541654 flux RMS 0.011239079181667068
+all 965 twice the log likelihood gain 29.25255672946696
 
-The two predictions coincide exactly. Allowing f to vary does not improve
-the prediction of the reserved bandhead in this setup. The full detector
-fit reduces chi-square at the upper boundary. Structured residuals remain.
-Neither fit establishes a nonzero physical rate or a detection significance.
+Both mixed fits reach f = 0.10 and q1 reaches its upper bound in all
+four fits. The improvement depends on the noise model, assumed thermal
+structure, finite line group, methane grid and trial transfer law. No
+physical rate or detection significance is inferred. The previous fixed
+temperature, linear-continuum and independent-error fit can be inspected
+at f993899842a897d8440e79dd1817cbba58c42bc8 in this same directory.
+Its likelihood and pixel set differ from this run.
 
-Numerical checks and sensitivity
---------------------------------
+Numerical checks
+----------------
 
-Nine tests passed on the pinned source, five for line mixing and four for
-the existing Voigt functions. The line mixing tests check detailed balance,
-zero coupling and pressure, invalid damping, an independent two-line inverse
-integrated over real velocities, invariance to line order, signed area below
-1e-10 in the synthetic pair and JAX gradients in T, P and the rate scale.
-The CO group and total CO cross sections stayed positive at all four trial
-scales on the calculation grid. At f = 0.05 increasing the quadrature from
-32 to 64 nodes changed the correction by at most 3.21e-10 of its peak
-absolute value across zero-based layers 1, 15, 28, 35 and 39.
+Eleven offline tests passed, including five direct line mixing tests,
+four Voigt tests, the chip selection and an independent comparison of the
+joint and conditional GP likelihoods with SciPy. The notebook branch.ipynb
+was executed in full. Both figure scripts use wavelengths in microns.
 
-Additional diagnostic calculations use the surrounding-pixel independent
-parameters without refitting unless specified. Flux differences below are
-in units of the supplied error at each pixel. The mixing signal means the
-difference in predicted flux between f = 0.05 and zero.
+At the four fitted parameter vectors, doubling the spectral grid to
+16384 points changed each spectrum by at most 0.092 times the quoted
+pixel error. The difference between the two spectra changed by less than
+0.0041 times the pixel error. The largest absolute changes in relative
+flux between the models in the reserved window were 0.01734 (prediction)
+and 0.01666 (whole-chip fit) at 8192 points. Retaining negative methane
+sidelobes changed the spectra by less than 0.000031 times the pixel error.
+These sensitivity checks keep the methane grid and parameters fixed.
 
-* Interpolation at f = 0.0625 versus direct evaluation gave a maximum
-  difference of 3.90e-7 across all pixels.
-* Replacing the 26 lines in the independent calculation by an explicit
-  Voigt sum plus a fresh PreMODIT calculation of the remaining lines gave
-  a maximum difference of 0.01125 and 0.00849 on the reserved interval.
-* A wider grid from 4340 to 4378 cm^-1 with 36864 points changed the
-  mixing signal by at most 0.000468. Absolute flux changed by up to 0.047
-  (RMS 0.00862), above the original 0.01 maximum target. This comparison
-  also changes the edge line list and rotational sampling.
-* Extending the coupled group to R(35) through R(70) at f = 0.05 changed
-  the flux by up to 0.659 across the detector and 0.185 in the reserved
-  interval. The group size is a physical truncation choice.
-* Scaling the CO diagonal widths by 0.90 and 1.10 in both calculations
-  while keeping a1 fixed changed the mixing signal by up to 0.146 and
-  0.130 respectively.
-* In a separate sensitivity fit, remove the slope from the seven shared
-  parameters and use a constant flux normalization. Refit both models
-  with the same bounds on the remaining parameters. The surrounding-pixel
-  fit selects f = 0.08251 with chi-square 3411.00 versus 3415.99 at zero.
-  This continuum fits the surrounding pixels much worse than the adopted
-  linear continuum. The change in the preferred scale illustrates the
-  dependence on nuisance modeling.
+External input SHA-256
+----------------------
 
-External input SHA-256 digests relative to DATABASE
---------------------------------------------------
+The methane digest covers sorted relative file paths, each followed by
+a NUL and the raw SHA-256 of that file. This cache was made with ExoJAX
+2.2.dev136+g944160244. The remaining paths are relative to DATABASE.
 
+11bc43a089d1d6e63d6ad396f973d763b46df090af630e07e7b266d5ae9e0168  examples/opaCH4.zarr
 5077a3b1f01f7bc39aaefe7ce6870f1aff53fe0dd25268137e7fdbd59146ca06  ./CO/12C-16O/Li2015/12C-16O__H2.broad
 8ecf65cdfdc28546ff4afe80baf4abba1045f80c120cc199f268c0944e420b3d  ./CO/12C-16O/Li2015/12C-16O__Li2015.def
 0a6c56318875a4cf6bfc7f8aa9b5609865025c922bf0ccf42f6b017c1ed29b43  ./CO/12C-16O/Li2015/12C-16O__Li2015.pf
@@ -141,3 +155,8 @@ a13eb7976c38b98d08bebcba5b18541a2019e0d6a100b7da33e6ddf17c8ad8dc  ./H2O/1H2-16O/
 39441c486f09e50fcc450e85e321dff968a2db4e8a606af50ae346cb293dae39  ./H2O/1H2-16O/POKAZATEL/1H2-16O__POKAZATEL.pf
 72e9067baa46884ec7811be329d5e7710adc17f37ad60f8235df3b5ccfdac092  ./H2O/1H2-16O/POKAZATEL/1H2-16O__POKAZATEL.states.bz2
 30394eecc7d8e40bb536c9c6df117f685aafe36e0092e459eb627a8e907af71f  ./H2O/1H2-16O/POKAZATEL/1H2-16O__POKAZATEL__04300-04400.trans.bz2
+8db6a206cb4692bebfec82a8512eed8cde9776f5994a9f4f6ec25bfe8eb35079  ./HF/1H-19F/Coxon-Hajig/1H-19F__Coxon-Hajig.def
+bce438c5e637fd3626de7d6f8436df6552464a0e39da234d2a2eebdb7b374cf7  ./HF/1H-19F/Coxon-Hajig/1H-19F__Coxon-Hajig.pf
+a7f870ebbd3327c4c1e50bc500a891d68ab5abbca1960f91db8cde9dd84cc202  ./HF/1H-19F/Coxon-Hajig/1H-19F__Coxon-Hajig.states.bz2
+484c4d906dab7093c533825c7a84c80445b55b002f50cbf43f4ebdc8b47ad87f  ./HF/1H-19F/Coxon-Hajig/1H-19F__Coxon-Hajig.trans.bz2
+f55ff7e9aa7d0d3488e19eef5f976470e6b8d8f638d0c45ee788363ed9063bb4  ./HF/1H-19F/Coxon-Hajig/1H-19F__H2.broad
