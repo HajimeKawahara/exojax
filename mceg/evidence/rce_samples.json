@@ -2,7 +2,7 @@
   "archive": {
     "examples/_rce_entropy.py": "7a2de199430d9098193eaadef8b63080c3b0db0224790c88321eedaf54897dbb",
     "mceg/imports/radiative_convective_equilibrium.lock.json": "f71716b16f2124046c60b54fb59f76a7c392dbfab992a52461bef9810f193c73",
-    "mceg/requirements.txt": "d11c572610a5c419e83f678a68c068e19732ca59cec370f64d2521b96d22dddc",
+    "mceg/requirements.txt": "7151dea1eccfe18fbe62e19d5efb99a5e3db34697c48683f4c038cfc3802ed9a",
     "src/exojax/atm/rce.py": "97a1781bff330f999889da6ba4968f583460f71f261aa486168dfdac5f8765c2",
     "src/exojax/atm/rce_device.py": "e4cbb3f9f2f4ebd8fe3422ded8ad80a4f99ae32b84b618f0058498b62287c29f",
     "src/exojax/atm/rce_device_implicit.py": "37e2c3be19cae54005bcb7e93188cdbeda61666115dae8afae1397adfc2a1fdd",
@@ -11,9 +11,9 @@
     "tests/model_contracts/test_rce.py": "3af9c364c6b3cf17b9cdd1e8d974e17a5c9cf707572757f52213c82420e63132"
   },
   "command": "JAX_PLATFORMS=cpu JAX_ENABLE_X64=1 PYTHONPATH=src python -m pytest -q tests/model_contracts/test_rce.py",
-  "date": "2026-12-19",
+  "date": "2026-12-22",
   "failed": [],
-  "mceg_revision": "10f9ef14563cec6c9497685170bde249cadb90bd",
+  "mceg_revision": "11c80c1c37a1b58cd3bba16d52a5a76a93556f78",
   "passed": [
     "test_gradient_and_asymmetric_fixed_mask_residuals[mask0]",
     "test_gradient_and_asymmetric_fixed_mask_residuals[mask1]",
@@ -30,9 +30,9 @@
   "versions": {
     "jax": "0.6.2",
     "jaxlib": "0.6.2",
-    "numpy": "1.26.0",
+    "numpy": "2.1.0",
     "pytest": "9.2.0",
-    "python": "3.11.10",
+    "python": "3.12.7",
     "scipy": "1.14.1",
     "sympy": "1.14.0"
   }

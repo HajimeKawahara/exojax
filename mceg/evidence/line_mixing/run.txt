@@ -1,21 +1,23 @@
 CO bandhead comparison in Luhman 16A
 =====================================
 
-ExoJAX b6e0d742512f4b9fb1cc79758ada876047b251a8
+Initial run with ExoJAX b6e0d742512f4b9fb1cc79758ada876047b251a8
+Repeated with ExoJAX a2f66aecb1b90cb7abf99c4d1b04409e689a9e00
+on 2026-12-22 after making array output optional.
 Linux CPU, Python 3.12.7, JAX and jaxlib 0.6.2, NumPy 2.1.0, SciPy 1.14.1,
 RADIS 0.17.1, vaex-core 4.19.0, Zarr 3.2.1. Float64 and complex128.
 
 Run in the repository root with the external files listed below in DATABASE.
 Use a CO cache built with optional quantum states. The methane cache comes
 from the MM calculation in examples/luh16_write_spectrum.py. The command
-permits the older cache version for this recorded run. The plot reads the
-archive in mceg/evidence/line_mixing. To redraw a new run, supply its path
-as --output mceg/evidence/line_mixing/fit.npz.
+permits the older cache version for this recorded run. Omit --output to
+print the parameters and scores without saving the arrays. For a new plot
+keep the local output under results/ as shown below.
 
 export PYTHONPATH=src JAX_PLATFORMS=cpu JAX_ENABLE_X64=1
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 python -m pytest -q tests/unittests/opacity/test_line_mixing.py tests/unittests/opacity/lpf/test_lpf.py tests/integration/offline/examples/test_luh16a_line_mixing.py
-python examples/luh16a_line_mixing.py DATABASE --workers 12 --allow-version-mismatch --output fit.npz
+python examples/luh16a_line_mixing.py DATABASE --workers 12 --allow-version-mismatch --output results/line_mixing/fit.npz
 python documents/figures/luh16a_line_mixing.py
 
 Adaptation of Yama et al. (2026), ApJ 997, 118
@@ -67,8 +69,8 @@ Use 32 shifted standard-normal quadrature nodes. Interpolate the CO
 correction in f through 0, 0.025, 0.050, 0.075 and 0.100 during fitting.
 Evaluate the final solutions directly, reusing the exact nodes.
 
-Inference and stored arrays
-----------------------------
+Inference and optional arrays
+-----------------------------
 
 Use two L-BFGS-B starts with the Table 1 bounds and a truncated log g
 prior of 4.93 +/- 0.09. The numerical q1 floor is 1e-8. Each model fits
@@ -78,6 +80,15 @@ The printed scores are log likelihoods without the prior. For the reserved
 pixels evaluate log p(test, train) - log p(train) at the training optimum.
 Quoted RMS values use observed minus modeled relative flux. No GP mean is
 added to the model.
+
+The full repeat matched all 16 arrays and the published PNG byte for
+byte. The independent fits and both mixed fits gave the scores below.
+The original 83586-byte array archive is available at commit
+21c8734321cbafeb15e5cdff1ef2a38d07050f37, path
+mceg/evidence/line_mixing/fit.npz, with SHA-256
+04069a04bc2e470d74fddd3871e11c61d4d14728a41c6902a675c080c6181362.
+The published evidence consists of this record and the wavelength figure.
+The arrays are needed only for subsequent plotting or numerical analysis.
 
 The fit.npz arrays nu, wavelength_um, flux, error, train and test describe
 the data. base and mixed hold the two training optima. independent and
@@ -125,6 +136,11 @@ Eleven offline tests passed, including five direct line mixing tests,
 four Voigt tests, the chip selection and an independent comparison of the
 joint and conditional GP likelihoods with SciPy. The notebook branch.ipynb
 was executed in full. Both figure scripts use wavelengths in microns.
+An additional provider comparison evaluated the population transform
+from the imported Planetlib equations and matched the JAX coupling at
+relative tolerance 1e-12. MCEG 0.2.3 also verified a local redraw trial
+with max_object_bytes set to zero and the original files supplied via
+--work. That trial checks the plot generation only.
 
 At the four fitted parameter vectors, doubling the spectral grid to
 16384 points changed each spectrum by at most 0.092 times the quoted

@@ -31,13 +31,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: HajimeKawahara/planetlib
-          ref: 20c0a3936cc6c1ad790945b936c1ef3ad74af31e
+          ref: 9a56596e96954953fddd508efda43809c63cc0af
           path: planetlib-source
-      - uses: actions/checkout@v4
-        with:
-          repository: HajimeKawahara/planetlib
-          ref: f61d13fe5d0c5430eced645e27f2424221fdbf82
-          path: planetlib-rce-source
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -53,11 +48,7 @@ jobs:
         run: |
           for template in mceg/templates/*.yaml; do
             family=$(basename "$template" .yaml)
-            library=planetlib-source
-            if [ "$family" = radiative_convective_equilibrium ]; then
-              library=planetlib-rce-source
-            fi
-            python "$library/tools/planetlib.py" build "$template" \
+            python planetlib-source/tools/planetlib.py build "$template" \
               --lock "mceg/imports/$family.lock.json" \
               --output "$RUNNER_TEMP/$family.yaml"
             diff -u "mceg/contracts/$family.yaml" "$RUNNER_TEMP/$family.yaml"

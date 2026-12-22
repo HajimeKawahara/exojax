@@ -2,22 +2,334 @@ schema_version: '0.6'
 model:
   id: exojax.opacity.line_mixing
   name: Direct line mixing correction for a small LTE line group
-  description: >-
-    Keep the full independent line list and add the Doppler-averaged change
+  description: Keep the full independent line list and add the Doppler-averaged change
     from a small group of coupled lines before converting to optical depth.
-  implementation: &solver
+  implementation:
     repository: https://github.com/HajimeKawahara/exojax
-    revision: b6e0d742512f4b9fb1cc79758ada876047b251a8
+    revision: a2f66aecb1b90cb7abf99c4d1b04409e689a9e00
     entry_points:
     - src/exojax/opacity/line_mixing.py:meg_coupling
     - src/exojax/opacity/line_mixing.py:delta_xsvector
     - examples/luh16a_line_mixing.py:main
+assumptions:
+- statement: Narrow band, one isotopologue per group, LTE, impact broadening and a
+    common molecular velocity. Use the same centers, pressure widths, mass, partition
+    function and strength convention in both direct profiles and the baseline. Both
+    direct CO profiles omit pressure shifts and natural widths.
+  evidence:
+  - exojax.lm.base
+  - exojax.lm.theory
+domains:
+- kind: numerical_evaluation
+  status: documented
+  description: Exact zero limit, integrated strength and independent pair comparison
+    in the recorded tests.
+  conditions:
+  - CPU float64
+  - positive definite damping at positive pressure
+  evidence:
+  - exojax.lm.tests
+  - planetlib.spectroscopy.line_mixing.source
+- kind: scientific_applicability
+  status: unknown
+  description: CO line mixing in a brown dwarf atmosphere remains unvalidated.
+  conditions: []
+  evidence:
+  - exojax.lm.hot_band
+  - exojax.lm.data
+claims:
+- id: exojax.lm.numerics
+  revision: '2'
+  statement: The correction vanishes at zero coupling and preserves integrated strength
+    in the pair test.
+  kind: numerical_verification
+  scope: Synthetic line and pair tests with a signed pair reference and an area tolerance
+    of 1e-10.
+  equations:
+  - id: planetlib.spectroscopy.line_mixing.population
+    revision: '1'
+  - id: planetlib.spectroscopy.line_mixing.downward
+    revision: '1'
+  - id: planetlib.spectroscopy.line_mixing.balance
+    revision: '1'
+  - id: planetlib.spectroscopy.line_mixing.coupling
+    revision: '1'
+  - id: planetlib.spectroscopy.line_mixing.diagonal
+    revision: '1'
+  - id: planetlib.spectroscopy.line_mixing.response
+    revision: '1'
+  - id: planetlib.spectroscopy.line_mixing.change
+    revision: '1'
+  - id: planetlib.spectroscopy.line_mixing.average
+    revision: '1'
+  - id: planetlib.spectroscopy.line_mixing.total
+    revision: '1'
+  mathematical_models:
+  - id: planetlib.spectroscopy.line_mixing.model
+    revision: '1'
+- id: exojax.lm.prediction
+  revision: '3'
+  statement: The fit with mixing increases the conditional log likelihood on the reserved
+    Luhman 16A pixels.
+  kind: physical_validation
+  scope: The specified chip 1 calculation with 711 surrounding pixels and the adopted
+    temperature profile only.
+  equations:
+  - id: planetlib.spectroscopy.line_mixing.population
+    revision: '1'
+  - id: planetlib.spectroscopy.line_mixing.downward
+    revision: '1'
+  - id: planetlib.spectroscopy.line_mixing.balance
+    revision: '1'
+  - id: planetlib.spectroscopy.line_mixing.coupling
+    revision: '1'
+  - id: planetlib.spectroscopy.line_mixing.diagonal
+    revision: '1'
+  - id: planetlib.spectroscopy.line_mixing.response
+    revision: '1'
+  - id: planetlib.spectroscopy.line_mixing.change
+    revision: '1'
+  - id: planetlib.spectroscopy.line_mixing.average
+    revision: '1'
+  - id: planetlib.spectroscopy.line_mixing.total
+    revision: '1'
+  mathematical_models:
+  - id: planetlib.spectroscopy.line_mixing.model
+    revision: '1'
+evidence:
+- id: exojax.lm.base
+  kind: implementation
+  summary: All 26 lines survive the MdbExomol selection on the stated grid.
+  sources:
+  - src/exojax/database/exomol/api.py
+  - src/exojax/opacity/premodit/api.py
+  scope: Active line membership and H2 broadening inputs, before PreMODIT compression.
+  result: null
+  provenance:
+    role: implementation
+    location: MdbExomol with optional_quantum_states=True and crit=0, OpaPremodit.xsmatrix
+    inspection: inspected
+    note: Use the active baseline's molmass for both direct profiles and recheck membership
+      for Li2015.
+    derived_from:
+    - evidence: exojax.lm.lines
+      comparison: consistent
+      note: Compared upper and lower IDs, lower energies, line centers and H2 widths
+        for all 26 rows. The loader reports 12C-16O and 28.0101 u for SAMPLE.
+  subject: exojax.lm.baseline
+  context: exojax.lm.co20
+  artifacts: []
+- id: exojax.lm.lines
+  kind: implementation
+  summary: Joining state IDs gives 26 distinct transitions spanning 4352.037413 to
+    4360.101307 cm^-1. R(50) and R(51) are separated by 0.010711 cm^-1.
+  sources:
+  - src/exojax/data/testdata/CO/12C-16O/SAMPLE
+  scope: Raw fixture contents and selected rows only.
+  result: null
+  provenance:
+    role: primary
+    location: Bundled SAMPLE states, transitions and H2 broadening table
+    inspection: inspected
+    note: The SAMPLE .def header says 12C-12O. The selected state IDs, centers and
+      lower energies agree with the local 12C-16O Li2015 list.
+    derived_from: []
+  subject: null
+  context: exojax.lm.co20
+  artifacts:
+  - source: src/exojax/data/testdata/CO/12C-16O/SAMPLE/12C-16O__SAMPLE.def
+    sha256: 3b828d1c19ea4c7d69e963286a0ac5dffe3dbca671f4d400f8e3c2376d2faa15
+  - source: src/exojax/data/testdata/CO/12C-16O/SAMPLE/12C-16O__SAMPLE.pf
+    sha256: 0a6c56318875a4cf6bfc7f8aa9b5609865025c922bf0ccf42f6b017c1ed29b43
+  - source: src/exojax/data/testdata/CO/12C-16O/SAMPLE/12C-16O__SAMPLE.states.bz2
+    sha256: c8e1702ad835bed6415e857cddd70195c975fa3cd23be438f338dea8f988a191
+  - source: src/exojax/data/testdata/CO/12C-16O/SAMPLE/12C-16O__SAMPLE.trans.bz2
+    sha256: 7f7bd2b011877a1bd6cac2b70e39a2f2d57c692ec3ebc85c1393748dd650b833
+  - source: src/exojax/data/testdata/CO/12C-16O/SAMPLE/12C-16O__H2.broad
+    sha256: 5077a3b1f01f7bc39aaefe7ce6870f1aff53fe0dd25268137e7fdbd59146ca06
+- id: exojax.lm.data
+  kind: observation
+  summary: The loader retains 1013 of 1018 pixels. Median spacing is 0.02356 cm^-1.
+  sources:
+  - src/exojax/data/testdata/luhman16a_spectra_detector1.csv
+  - https://arxiv.org/abs/2105.14782
+  scope: Observational inputs and pixel counts before optimization.
+  result: null
+  provenance:
+    role: primary
+    location: Bundled detector 1 CSV and sample_emission_spectrum
+    inspection: inspected
+    note: Checked the wavelength conversion, mask and supplied errors with added noise
+      disabled.
+    derived_from: []
+  subject: exojax.lm.baseline
+  context: exojax.lm.luh16a
+  artifacts:
+  - source: src/exojax/data/testdata/luhman16a_spectra_detector1.csv
+    sha256: 6e99451185c61e1e6935bbbdd5d4bd9470dd8225ab6f59566d2b368381a6150f
+- id: exojax.lm.theory
+  kind: theory
+  summary: Population symmetrization, line-strength amplitudes and velocity averaging.
+  sources:
+  - https://arxiv.org/pdf/2303.16090
+  scope: Narrow-band conventions for the resolvent.
+  result: null
+  provenance:
+    role: primary
+    location: Nordebo, sections II to IV
+    inspection: partial
+    note: The correction identity and quadrature are local design choices.
+    derived_from: []
+  subject: null
+  context: null
+  artifacts: []
+- id: exojax.lm.meg_source
+  kind: literature
+  summary: A modified exponential gap model for a CO2 bandhead in Ar.
+  sources:
+  - https://par.nsf.gov/servlets/purl/10206731
+  scope: Functional form only. Here the source index is a column and pressure is in
+    bar.
+  result: null
+  provenance:
+    role: primary
+    location: Lee et al. (2020), equations 10 to 13
+    inspection: partial
+    note: Adapt the energy dependence and specify the downward direction locally.
+    derived_from: []
+  subject: null
+  context: null
+  artifacts: []
+- id: exojax.lm.hot_band
+  kind: literature
+  summary: High-temperature CO bandhead mixing measurements with CO and Ar perturbers.
+  sources:
+  - https://doi.org/10.1016/j.jqsrt.2019.106636
+  scope: R(42) through R(58) in the v=1 to 3 band.
+  result: null
+  provenance:
+    role: primary
+    location: JQSRT 239 (2019) 106636, abstract and results summary
+    inspection: partial
+    note: Checked the band and colliders. No coefficients were transferred.
+    derived_from: []
+  subject: null
+  context: null
+  artifacts: []
+- id: exojax.lm.tests
+  kind: numerical_test
+  summary: Zero limit, detailed balance, permutation, coupled pair reference, area,
+    narrow lines, invalid damping and JAX derivatives.
+  sources:
+  - mceg/evidence/line_mixing/run.txt
+  scope: The five tests in tests/unittests/opacity/test_line_mixing.py.
+  result: passed
+  provenance:
+    role: primary
+    location: Numerical checks in the run record
+    inspection: inspected
+    note: Pair tests exercise the solver independently of the astronomical fit.
+    derived_from: []
+  subject: exojax.lm.source
+  context: exojax.lm.solver_tests
+  artifacts:
+  - source: mceg/evidence/line_mixing/run.txt
+    sha256: ccbed2eb16ecf7df110511ea31e9678e8cfca2b621d280a55cf81a626f1fd50d
+- id: exojax.lm.yama
+  kind: literature
+  summary: Physical model, prior bounds and correlated noise model for CRIRES spectra.
+  sources:
+  - https://doi.org/10.3847/1538-4357/ae231d
+  - https://arxiv.org/html/2511.23018v2
+  scope: Power-law ExoMol CO parameters for Luhman 16A.
+  result: null
+  provenance:
+    role: primary
+    location: Yama et al. (2026), Sections II to IV, Tables 1 and 2, Equations 1 to
+      13
+    inspection: partial
+    note: Use the chip 1 spectrum only and optimize at fixed T(P). The trial coupling
+      is specific to this example.
+    derived_from: []
+  subject: null
+  context: null
+  artifacts: []
+- id: exojax.lm.observation
+  kind: observation
+  summary: Both optimization windows select the upper bound on f. The independent
+    and mixed spectra are distinct.
+  sources:
+  - mceg/evidence/line_mixing/run.txt
+  - documents/figures/luh16a_line_mixing.png
+  scope: Conditional on the trial law, fixed thermal structure and fitted noise model.
+  result: null
+  provenance:
+    role: primary
+    location: Parameter vectors, pixel masks and likelihoods in the run record and
+      both spectra in the figure
+    inspection: inspected
+    note: The two models refit the same nuisance parameters separately. The whole-chip
+      comparison includes the reserved data.
+    derived_from: []
+  subject: exojax.lm.source
+  context: exojax.lm.yama_chip1
+  artifacts:
+  - source: mceg/evidence/line_mixing/run.txt
+    sha256: ccbed2eb16ecf7df110511ea31e9678e8cfca2b621d280a55cf81a626f1fd50d
+  - source: documents/figures/luh16a_line_mixing.png
+    sha256: d7cf510fdf51c5983a150571265d3dad897f73317a909d461ae8941ed220e9d5
+- id: planetlib.spectroscopy.line_mixing.source
+  kind: implementation
+  summary: Lower-state MEG transfer in a symmetric basis and the Doppler average of
+    the change in line response.
+  sources:
+  - https://github.com/HajimeKawahara/exojax/blob/21c8734321cbafeb15e5cdff1ef2a38d07050f37/src/exojax/opacity/line_mixing.py
+  - https://github.com/HajimeKawahara/exojax/blob/21c8734321cbafeb15e5cdff1ef2a38d07050f37/mceg/contracts/line_mixing.yaml#L118-L185
+  scope: Extract the algebra for a single perturber. The choice of lines, rate coefficients
+    and velocity quadrature belongs to the adopter.
+  result: null
+  provenance:
+    role: implementation
+    location: meg_coupling and delta_xsvector, with the original relaxation and correction
+      equations.
+    inspection: inspected
+    note: This extraction carries no empirical calibration or provider assessment.
+    derived_from: []
+  subject: null
+  context: null
+  artifacts: []
+limitations:
+- statement: The finite group omits transfer to other lines. Keep the measured or
+    supplied diagonal widths fixed. Detailed balance alone guarantees neither positive
+    damping nor the full-band relaxation sum rules.
+  evidence:
+  - exojax.lm.theory
+  - exojax.lm.meg_source
+- statement: The CO hot-band study used v=1 to 3 with CO and Ar. Its fitted coefficients
+    cannot establish H2 or He rates for v=0 to 2. The trial shape below tests sensitivity.
+    A flux improvement alone cannot identify collision rates.
+  evidence:
+  - exojax.lm.hot_band
+  - exojax.lm.data
+- statement: These are conditional fits to chip 1 with a fixed temperature profile.
+    The published temperature medians use data including this chip. The withheld interval
+    was previously examined. Both mixed fits reach the rate bound.
+  evidence:
+  - exojax.lm.yama
+  - exojax.lm.observation
 subjects:
 - id: exojax.lm.source
-  implementation: *solver
+  implementation:
+    repository: https://github.com/HajimeKawahara/exojax
+    revision: a2f66aecb1b90cb7abf99c4d1b04409e689a9e00
+    entry_points:
+    - src/exojax/opacity/line_mixing.py:meg_coupling
+    - src/exojax/opacity/line_mixing.py:delta_xsvector
+    - examples/luh16a_line_mixing.py:main
   selected_files:
     src/exojax/opacity/line_mixing.py: c478552a0515418e8b1faa9284cb51ef767dd2c13804b29f5f6508e763d383d6
-    examples/luh16a_line_mixing.py: 48af22db410516ef5205b576d6a42841ea622e341c6e289ae2be0af9a82bf209
+    examples/luh16a_line_mixing.py: 9a3b8b21e821cb1146cc69ea9289ef3ccad7cba23f367e1ac4f2b3b10ee4faf9
+    documents/figures/luh16a_line_mixing.py: 8435f9dd81cd2969136625dc22da2f3892f8d35906ab5266e61bf0af89488fd1
     tests/integration/offline/examples/test_luh16a_line_mixing.py: 0a4fd548d2636fdac59a58d1b84b2eee71514165fdb29b7432d6228366c27cf0
     tests/unittests/opacity/test_line_mixing.py: 67d409195db6444893c3984672fab688419b7edbf3827fdc24f8f86c28d8cd83
 - id: exojax.lm.baseline
@@ -35,413 +347,1251 @@ subjects:
 contexts:
 - id: exojax.lm.co20
   scope: First numerical case using the bundled ExoMol SAMPLE states and transitions.
+  quantities: {}
   settings:
     isotopologue: 12C-16O
-    selection: "v_lower=0, v_upper=2, J_upper=J_lower+1, 40 <= J_lower <= 65"
+    selection: v_lower=0, v_upper=2, J_upper=J_lower+1, 40 <= J_lower <= 65
     order: Ascending lower J, one line per J, 26 lines
     broadening: H2 at total pressure in bar, as in the single-broadener ExoMol baseline
     grid: 4342 to 4376 cm^-1 with 16384 log-spaced points including margins
     precision: float64 and complex128
-# Retain the original detector setup for the initial decision snapshot.
 - id: exojax.lm.luh16a
   scope: Prediction test on the original Luhman 16A CRIRES detector 1 pixels.
+  quantities: {}
   settings:
     data: sample_emission_spectrum(noise=None) with its existing telluric mask
-    opacity: Use the full Li2015 list in the model window and reselect the CO group from that same list
+    opacity: Use the full Li2015 list in the model window and reselect the CO group
+      from that same list
     coordinate: Observed wavenumber in cm^-1, before any RV correction
-    test: "4358 <= nu <= 4362 (169 pixels)"
-    fit: "nu < 4357 or nu > 4363 (759 pixels)"
+    test: 4358 <= nu <= 4362 (169 pixels)
+    fit: nu < 4357 or nu > 4363 (759 pixels)
     guard: Exclude the remaining 85 pixels from both fit and score
     resolution: 100000
-    atmosphere: 40 layers from 1e-4 to 100 bar, T = 1293 (P/bar)^0.098 K, mean mass 2.3 u
+    atmosphere: 40 layers from 1e-4 to 100 bar, T = 1293 (P/bar)^0.098 K, mean mass
+      2.3 u
     rate: a1(T) = f 0.0688 (296 K/T)^0.65 cm^-1/bar with a2 = a3 = 1 and a4 = 0
-    free: CO and water VMR, log g, RV, projected rotation, linear normalization and optionally f in [0, 0.10]
-    diagnostic: Repeat on all 1013 pixels, including both guard intervals. This fit cannot test prediction.
+    free: CO and water VMR, log g, RV, projected rotation, linear normalization and
+      optionally f in [0, 0.10]
+    diagnostic: Repeat on all 1013 pixels, including both guard intervals. This fit
+      cannot test prediction.
 - id: exojax.lm.yama_chip1
-  scope: Luhman 16A detector 1 using the ExoMol CO power-law medians from Yama et al. (2026).
+  scope: Luhman 16A detector 1 using the ExoMol CO power-law medians from Yama et
+    al. (2026).
+  quantities: {}
   settings:
     data: sample_emission_spectrum(noise=None) with the chip 1 cuts in examples/luh16_write_spectrum.py
-    selection: Observed wavelength above 22880 Angstrom, excluding 22898 to 22900.5 Angstrom
+    selection: Observed wavelength above 22880 Angstrom, excluding 22898 to 22900.5
+      Angstrom
     fit: 711 points outside 4357 to 4363 cm^-1
-    test: 169 points at 4358 to 4362 cm^-1, approximately 2.29253 to 2.29463 microns in the observed frame
+    test: 169 points at 4358 to 4362 cm^-1, approximately 2.29253 to 2.29463 microns
+      in the observed frame
     guard: 85 points enter neither the fit nor the prediction score
     diagnostic: Refit both models to all 965 retained pixels
     grid: 8192 log-spaced points from 4345 to 4373 cm^-1
     atmosphere: 101 layers from 1e-4 to 100 bar, T = 1293 (P/bar)^0.109 K, eight streams
-    gases: ExoMol Li2015 CO, POKAZATEL water, MM methane and Coxon-Hajig HF with H2 widths at total pressure
-    continuum: H2-H2 and H2-He CIA, residual H2 to He mass ratio 0.74 to 0.25, Gaussian gray cloud with C=500 and width 0.3 dex
-    inference: Two starting points for bounded posterior optimization with the gravity prior and bounds in Yama et al. Table 1
-    observation: Quadratic limb darkening, rigid rotation, R=100000, RV sampling and one model mean and scalar normalization per detector
-    covariance: Squared-exponential Gaussian process in Angstrom plus pixel variances, fitted separately for each model
-    mixing: R(40) to R(65), a1 = f 0.0688 (296 K/T)^0.65 cm^-1/bar with f in [0, 0.10], a2=a3=1 and a4=0
+    gases: ExoMol Li2015 CO, POKAZATEL water, MM methane and Coxon-Hajig HF with H2
+      widths at total pressure
+    continuum: H2-H2 and H2-He CIA, residual H2 to He mass ratio 0.74 to 0.25, Gaussian
+      gray cloud with C=500 and width 0.3 dex
+    inference: Two starting points for bounded posterior optimization with the gravity
+      prior and bounds in Yama et al. Table 1
+    observation: Quadratic limb darkening, rigid rotation, R=100000, RV sampling and
+      one model mean and scalar normalization per detector
+    covariance: Squared-exponential Gaussian process in Angstrom plus pixel variances,
+      fitted separately for each model
+    mixing: R(40) to R(65), a1 = f 0.0688 (296 K/T)^0.65 cm^-1/bar with f in [0, 0.10],
+      a2=a3=1 and a4=0
 - id: exojax.lm.solver_tests
   scope: Single line and synthetic coupled pair on CPU.
+  quantities: {}
   settings:
     precision: float64 and complex128
-    reference: Explicit two-line inverse integrated over real velocities and SciPy Voigt profiles
-    quadrature: 32 standard-normal Gauss-Hermite nodes shifted by -2i, checked against 64
+    reference: Explicit two-line inverse integrated over real velocities and SciPy
+      Voigt profiles
+    quadrature: 32 standard-normal Gauss-Hermite nodes shifted by -2i, checked against
+      64
     area: 128 Gauss-Legendre nodes after the substitution nu = tan(theta)
-assumptions:
-- statement: >-
-    Narrow band, one isotopologue per group, LTE, impact broadening and a common
-    molecular velocity. Use the same centers, pressure widths, mass, partition
-    function and strength convention in both direct profiles and the baseline.
-    Both direct CO profiles omit pressure shifts and natural widths.
-  evidence: [exojax.lm.base, exojax.lm.theory]
-limitations:
-- statement: >-
-    The finite group omits transfer to other lines. Keep the measured or supplied
-    diagonal widths fixed. Detailed balance alone guarantees neither positive
-    damping nor the full-band relaxation sum rules.
-  evidence: [exojax.lm.theory, exojax.lm.meg_source]
-- statement: >-
-    The CO hot-band study used v=1 to 3 with CO and Ar. Its fitted coefficients
-    cannot establish H2 or He rates for v=0 to 2. The trial shape below tests
-    sensitivity. A flux improvement alone cannot identify collision rates.
-  evidence: [exojax.lm.hot_band, exojax.lm.data]
-- statement: >-
-    These are conditional fits to chip 1 with a fixed temperature profile. The
-    published temperature medians use data including this chip. The withheld
-    interval was previously examined. Both mixed fits reach the rate bound.
-  evidence: [exojax.lm.yama, exojax.lm.observation]
-domains:
-- kind: numerical_evaluation
-  status: documented
-  conditions: [CPU float64, positive definite damping at positive pressure]
-  description: Exact zero limit, integrated strength and independent pair comparison in the recorded tests.
-  evidence: [exojax.lm.tests]
-- kind: scientific_applicability
-  status: unknown
-  conditions: []
-  description: CO line mixing in a brown dwarf atmosphere remains unvalidated.
-  evidence: [exojax.lm.hot_band, exojax.lm.data]
-
-equations:
-- id: exojax.lm.relaxation
-  revision: '1'
-  description: >-
-    Build the downward modified exponential gap (MEG) rate for E_j > E_i.
-    Column j is the source. Set the reverse rate by detailed balance and use
-    the symmetric basis for the solve. The CO example uses g = 2J + 1. The gap is between lower levels, even where line centers turn over.
-  scope: >-
-    Distinct lower energies in one CO branch. Sum pressure-weighted contributions
-    from available collision partners b once. Require positive definite Gamma
-    at P > 0 and reject invalid trial scales. Use the zero-pressure limit at P = 0.
-  latex: |-
-    \begin{aligned}
-    x_j &= (hc/k_B)E_j/T,\qquad \rho_j \propto g_j e^{-x_j},\\
-    K_{ij} &= \sum_b P_b a_{1b}(T)
-      \left(\frac{1+a_{4b}x_j/a_{2b}}{1+a_{4b}x_j}\right)^2
-      e^{-a_{3b}(x_j-x_i)},\qquad K_{ji}\rho_i=K_{ij}\rho_j,\\
-    C_{ij} &=-K_{ij}\sqrt{\rho_j/\rho_i}=C_{ji}\quad(i\ne j),
-      \qquad C_{ii}=0,\qquad \Gamma=\operatorname{diag}(\gamma)+C .
-    \end{aligned}
-  symbols:
-    T: {latex: T, description: Layer temperature, unit: K}
-    P: {latex: P_b, description: Perturber pressure, unit: bar}
-    E: {latex: E_j, description: Lower energy relative to the band lower vibrational origin, unit: cm^-1}
-    g: {latex: g_j, description: Lower statistical weight, unit: '1'}
-    x: {latex: x_j, description: Reduced lower energy, unit: '1'}
-    rho: {latex: '\rho_j', description: Relative lower population, unit: '1'}
-    a1: {latex: 'a_{1b}', description: Nonnegative temperature-dependent scale including the fitted multiplier, unit: cm^-1 bar^-1}
-    shape: {latex: 'a_{2b},a_{3b},a_{4b}', description: MEG shape parameters, unit: '1'}
-    K: {latex: K, description: Effective transfer magnitude, unit: cm^-1}
-    gamma: &width {latex: '\gamma', description: Lorentz half widths at half maximum, unit: cm^-1}
-    C: &coupling {latex: C, description: Symmetric off-diagonal coupling, unit: cm^-1}
-    Gamma: {latex: '\Gamma', description: Symmetric relaxation matrix, unit: cm^-1}
-  evidence: [exojax.lm.meg_source, exojax.lm.theory]
-- id: exojax.lm.correction
-  revision: '1'
-  description: >-
-    The two resolvents differ only by C. Evaluate their difference with one
-    complex solve A y = a and elementwise division by the diagonal of D.
-    The transpose is bilinear. There is no conjugation. At C = 0 the integrand
-    vanishes without subtracting nearly equal cross sections. Evaluate at
-    u = t - 2i with standard-normal nodes t and multiply their normalized
-    weights by exp(2 + 2it). The shift adds 2 sigmaD to the real diagonal.
-  scope: One layer and one group. Integrate the complex response before taking its real part.
-  latex: |-
-    \begin{aligned}
-    a_j &= s_j\sqrt{S_j(T)},\qquad u\sim\mathcal N(0,1),\\
-    D &= \operatorname{diag}[\gamma_j+i(\nu_j+u\sigma_{D,j}-\nu)],\qquad A=D+C,\\
-    \Delta\sigma &= \pi^{-1}\operatorname{Re}\mathbb E_u[a^T(A^{-1}-D^{-1})a]
-      =-\pi^{-1}\operatorname{Re}\mathbb E_u[(D^{-1}a)^T C y],\qquad Ay=a,\\
-    \sigma_{\rm total} &= \sigma_{\rm PreMODIT}+\Delta\sigma .
-    \end{aligned}
-  symbols:
-    nu: {latex: '\nu,\nu_j', description: Grid wavenumber and line centers, unit: cm^-1}
-    gamma: *width
-    C: *coupling
-    T: {latex: T, description: Layer temperature, unit: K}
-    S: {latex: S_j, description: Integrated LTE line strength, unit: cm molecule^-1}
-    s: {latex: s_j, description: Relative dipole sign in the coupling basis (+1 for this trial), unit: '1'}
-    a: {latex: a, description: Signed amplitude vector, unit: '(cm molecule^-1)^0.5'}
-    u: {latex: u, description: Standardized line-of-sight velocity, unit: '1'}
-    sigmaD: {latex: '\sigma_{D,j}', description: Doppler standard deviation for each line, unit: cm^-1}
-    matrices: {latex: 'D,A', description: Independent and coupled response operators, unit: cm^-1}
-    y: {latex: y, description: Solution vector, unit: 'cm (cm molecule^-1)^0.5'}
-    sigma: {latex: '\sigma_{\rm total},\sigma_{\rm PreMODIT},\Delta\sigma', description: Cross sections per absorber, unit: cm^2 molecule^-1}
-  evidence: [exojax.lm.theory, exojax.lm.base]
-
-bindings:
-- id: exojax.lm.meg
-  equation: {id: exojax.lm.relaxation, revision: '1'}
-  subject: exojax.lm.source
-  source: src/exojax/opacity/line_mixing.py
-  symbol: meg_coupling
-  arguments:
-    T: {symbol: T}
-    P: {symbol: P}
-    elower: {symbol: E}
-    g_lower: {symbol: g}
-    a1: {symbol: a1}
-  result: C
-  note: One partner per call. Add the symmetric off-diagonal matrices for multiple partners.
-- id: exojax.lm.delta
-  equation: {id: exojax.lm.correction, revision: '1'}
-  subject: exojax.lm.source
-  source: src/exojax/opacity/line_mixing.py
-  symbol: delta_xsvector
-  arguments:
-    nu_grid: {symbol: nu}
-    nu_lines: {symbol: nu}
-    amplitude: {symbol: a}
-    sigmaD: {symbol: sigmaD}
-    gammaL: {symbol: gamma}
-    coupling: {symbol: C}
-  result: sigma
-  note: Return only Delta sigma. The application adds the full baseline.
-decisions:
-- id: exojax.lm.integration
-  revision: '1'
-  question: How should a selected group enter the layer opacity?
-  scope: An optional correction with no changes to OpaPremodit, its caches or radiative transfer.
-  subject: exojax.lm.baseline
-  options:
-  - id: additive
-    description: >-
-      In examples/luh16a_line_mixing.py select upper/lower state ID pairs
-      outside JIT before compression. Require each pair in the active baseline
-      exactly once. Prepare line_strength, gamma_exomol and doppler_sigma
-      per layer. In src/exojax/opacity/line_mixing.py separate the MEG builder
-      from the JAX kernel delta_xsvector(nu_grid, nu_lines, amplitude, sigmaD,
-      gammaL, C). It maps a grid of length M, four length-N vectors and an
-      N by N matrix to M corrections. Batch frequencies and layers to bound
-      memory. Add the result to OpaPremodit.xsmatrix(Tarr, Parr) on its
-      padded grid before converting cross sections to optical depth.
-  selected: additive
-  basis:
-  - {kind: evidence, id: exojax.lm.base, sha256: 016854ef912b3b2f6dbfd1d2bf59a4fd8ff42bc44383adb4b751143423a44a30}
-  - {kind: evidence, id: exojax.lm.data, sha256: a3283942c103356a8cf28dc273177abd38301ce200e4dfc8b7beb60fbf1547d8}
-  reasons:
-  - The off-diagonal term isolates mixing and recovers the original PreMODIT output at zero coupling.
-  - Another band or molecule can supply its own line IDs, signed amplitudes, widths and coupling matrix.
-  limitations:
-  - PreMODIT interpolation error remains. A saved grid alone cannot establish line membership.
-  reconsider_when:
-  - Grid error or omitted couplings change the predicted signal appreciably.
-
-claims:
-- id: exojax.lm.numerics
-  revision: '1'
-  kind: numerical_verification
-  statement: The correction vanishes at zero coupling and preserves integrated strength in the pair test.
-  scope: Synthetic line and pair tests with a signed pair reference and an area tolerance of 1e-10.
-  equations: &equations
-  - {id: exojax.lm.relaxation, revision: '1'}
-  - {id: exojax.lm.correction, revision: '1'}
-- id: exojax.lm.prediction
-  revision: '2'
-  kind: physical_validation
-  statement: The fit with mixing increases the conditional log likelihood on the reserved Luhman 16A pixels.
-  scope: The specified chip 1 calculation with 711 surrounding pixels and the adopted temperature profile only.
-  equations: *equations
-follow_ups:
-- id: exojax.lm.refine
-  target_kind: claim
-  target: exojax.lm.numerics
-  revision: '1'
-  action: Isolate the effects of the grid, rotational sampling, margins and PreMODIT compression on absolute flux.
-  completion: Demonstrate changes below 0.01 pixel errors throughout the spectrum. Record the line group sensitivity separately.
-- id: exojax.lm.calibrate
-  target_kind: claim
-  target: exojax.lm.prediction
-  revision: '2'
-  action: Constrain CO transfer with independent H2 and He measurements and test sensitivity to the atmosphere and truncation.
-  completion: Evaluate a separately calibrated model on fresh data with a specified noise model and report any boundary solutions.
-evidence:
-- id: exojax.lm.base
-  kind: implementation
-  subject: exojax.lm.baseline
-  context: exojax.lm.co20
-  summary: All 26 lines survive the MdbExomol selection on the stated grid.
-  scope: Active line membership and H2 broadening inputs, before PreMODIT compression.
-  sources: [src/exojax/database/exomol/api.py, src/exojax/opacity/premodit/api.py]
-  provenance:
-    role: implementation
-    location: MdbExomol with optional_quantum_states=True and crit=0, OpaPremodit.xsmatrix
-    inspection: inspected
-    note: Use the active baseline's molmass for both direct profiles and recheck membership for Li2015.
-    derived_from:
-    - evidence: exojax.lm.lines
-      comparison: consistent
-      note: >-
-        Compared upper and lower IDs, lower energies, line centers and H2 widths
-        for all 26 rows. The loader reports 12C-16O and 28.0101 u for SAMPLE.
-- id: exojax.lm.lines
-  kind: implementation
-  context: exojax.lm.co20
-  summary: >-
-    Joining state IDs gives 26 distinct transitions spanning 4352.037413 to
-    4360.101307 cm^-1. R(50) and R(51) are separated by 0.010711 cm^-1.
-  scope: Raw fixture contents and selected rows only.
-  sources: [src/exojax/data/testdata/CO/12C-16O/SAMPLE]
-  artifacts:
-  - source: src/exojax/data/testdata/CO/12C-16O/SAMPLE/12C-16O__SAMPLE.def
-    sha256: 3b828d1c19ea4c7d69e963286a0ac5dffe3dbca671f4d400f8e3c2376d2faa15
-  - source: src/exojax/data/testdata/CO/12C-16O/SAMPLE/12C-16O__SAMPLE.pf
-    sha256: 0a6c56318875a4cf6bfc7f8aa9b5609865025c922bf0ccf42f6b017c1ed29b43
-  - source: src/exojax/data/testdata/CO/12C-16O/SAMPLE/12C-16O__SAMPLE.states.bz2
-    sha256: c8e1702ad835bed6415e857cddd70195c975fa3cd23be438f338dea8f988a191
-  - source: src/exojax/data/testdata/CO/12C-16O/SAMPLE/12C-16O__SAMPLE.trans.bz2
-    sha256: 7f7bd2b011877a1bd6cac2b70e39a2f2d57c692ec3ebc85c1393748dd650b833
-  - source: src/exojax/data/testdata/CO/12C-16O/SAMPLE/12C-16O__H2.broad
-    sha256: 5077a3b1f01f7bc39aaefe7ce6870f1aff53fe0dd25268137e7fdbd59146ca06
-  provenance:
-    role: primary
-    location: Bundled SAMPLE states, transitions and H2 broadening table
-    inspection: inspected
-    note: >-
-      The SAMPLE .def header says 12C-12O. The selected state IDs, centers
-      and lower energies agree with the local 12C-16O Li2015 list.
-- id: exojax.lm.data
-  kind: observation
-  subject: exojax.lm.baseline
-  context: exojax.lm.luh16a
-  summary: The loader retains 1013 of 1018 pixels. Median spacing is 0.02356 cm^-1.
-  scope: Observational inputs and pixel counts before optimization.
-  sources: [src/exojax/data/testdata/luhman16a_spectra_detector1.csv, 'https://arxiv.org/abs/2105.14782']
-  artifacts:
-  - source: src/exojax/data/testdata/luhman16a_spectra_detector1.csv
-    sha256: 6e99451185c61e1e6935bbbdd5d4bd9470dd8225ab6f59566d2b368381a6150f
-  provenance:
-    role: primary
-    location: Bundled detector 1 CSV and sample_emission_spectrum
-    inspection: inspected
-    note: Checked the wavelength conversion, mask and supplied errors with added noise disabled.
-- id: exojax.lm.theory
-  kind: theory
-  summary: Population symmetrization, line-strength amplitudes and velocity averaging.
-  scope: Narrow-band conventions for the resolvent.
-  sources: ['https://arxiv.org/pdf/2303.16090']
-  provenance:
-    role: primary
-    location: Nordebo, sections II to IV
-    inspection: partial
-    note: The correction identity and quadrature are local design choices.
-- id: exojax.lm.meg_source
-  kind: literature
-  summary: A modified exponential gap model for a CO2 bandhead in Ar.
-  scope: Functional form only. Here the source index is a column and pressure is in bar.
-  sources: ['https://par.nsf.gov/servlets/purl/10206731']
-  provenance:
-    role: primary
-    location: Lee et al. (2020), equations 10 to 13
-    inspection: partial
-    note: Adapt the energy dependence and specify the downward direction locally.
-- id: exojax.lm.hot_band
-  kind: literature
-  summary: High-temperature CO bandhead mixing measurements with CO and Ar perturbers.
-  scope: R(42) through R(58) in the v=1 to 3 band.
-  sources: ['https://doi.org/10.1016/j.jqsrt.2019.106636']
-  provenance:
-    role: primary
-    location: JQSRT 239 (2019) 106636, abstract and results summary
-    inspection: partial
-    note: Checked the band and colliders. No coefficients were transferred.
-
-- id: exojax.lm.tests
-  kind: numerical_test
-  subject: exojax.lm.source
-  context: exojax.lm.solver_tests
-  summary: Zero limit, detailed balance, permutation, coupled pair reference, area, narrow lines, invalid damping and JAX derivatives.
-  scope: The five tests in tests/unittests/opacity/test_line_mixing.py.
-  sources: [mceg/evidence/line_mixing/run.txt]
-  result: passed
-  artifacts:
-  - &run
-    source: mceg/evidence/line_mixing/run.txt
-    sha256: 5e8163484cfd9eb6a9b9cfa5df7b54d4483fa96fb9646928cc36a5ee96e147c6
-  provenance:
-    role: primary
-    location: Numerical checks in the run record
-    inspection: inspected
-    note: Pair tests exercise the solver independently of the astronomical fit.
-- id: exojax.lm.yama
-  kind: literature
-  summary: Physical model, prior bounds and correlated noise model for CRIRES spectra.
-  scope: Power-law ExoMol CO parameters for Luhman 16A.
-  sources: ['https://doi.org/10.3847/1538-4357/ae231d', 'https://arxiv.org/html/2511.23018v2']
-  provenance:
-    role: primary
-    location: Yama et al. (2026), Sections II to IV, Tables 1 and 2, Equations 1 to 13
-    inspection: partial
-    note: Use the chip 1 spectrum only and optimize at fixed T(P). The trial coupling is specific to this example.
-- id: exojax.lm.observation
-  kind: observation
-  subject: exojax.lm.source
-  context: exojax.lm.yama_chip1
-  summary: Both optimization windows select the upper bound on f. The independent and mixed spectra are distinct.
-  scope: Conditional on the trial law, fixed thermal structure and fitted noise model.
-  sources: [mceg/evidence/line_mixing/run.txt, mceg/evidence/line_mixing/fit.npz]
-  artifacts:
-  - *run
-  - source: mceg/evidence/line_mixing/fit.npz
-    sha256: 04069a04bc2e470d74fddd3871e11c61d4d14728a41c6902a675c080c6181362
-  provenance:
-    role: primary
-    location: Parameter arrays, masks, measured spectra and predictions in fit.npz
-    inspection: inspected
-    note: The two models refit the same nuisance parameters separately. The whole-chip comparison includes the reserved data.
+conditions: []
 assessments:
-- id: exojax.lm.solver_review
-  kind: evidence_support
-  origin: reviewed
-  claim: exojax.lm.numerics
-  claim_revision: '1'
+- id: exojax.lm.solver_review.catalog
   subject: exojax.lm.source
   context: exojax.lm.solver_tests
   method:
     id: exojax.lm.reference
     revision: '1'
-    description: Compare the shifted-contour solver to the explicit pair reference and integrate over the full wavenumber axis.
-  equation_pins: &pins
-  - {id: exojax.lm.relaxation, revision: '1', sha256: e9268c5f540dcac6dd0a276e46f7d977aead960eac4813678b049c2af04d3696}
-  - {id: exojax.lm.correction, revision: '1', sha256: 097ef841989cc6e67fa4cade3272bc72492c2c4be599473cfe1423c6cadd994e}
-  binding_pins: &functions
-  - {id: exojax.lm.meg, sha256: 6f0ff2f52201176a22281bd1d26caca9cffd7023ba1bc6f7f02b46cc924f00d2}
-  - {id: exojax.lm.delta, sha256: 68b9c77e3b334ea3caafea8344d6aae9da02b3fe66da8e424f4f3a893f14d709}
-  evidence: [exojax.lm.tests]
-  status: supported
+    description: Compare the shifted-contour solver to the explicit pair reference
+      and integrate over the full wavenumber axis.
+  evidence:
+  - exojax.lm.tests
+  - planetlib.spectroscopy.line_mixing.source
   reasons:
-  - The correction is exactly zero without coupling and its integrated magnitude after signed cancellation is below 1e-10 for the tested pair.
+  - The correction is exactly zero without coupling and its integrated magnitude after
+    signed cancellation is below 1e-10 for the tested pair.
   - The mixed pair agrees with real-velocity integration for both orders of the lines.
-- id: exojax.lm.prediction_review
   kind: evidence_support
-  origin: reviewed
-  claim: exojax.lm.prediction
+  claim: exojax.lm.numerics
   claim_revision: '2'
+  status: supported
+  origin: reviewed
+  equation_pins:
+  - id: planetlib.spectroscopy.line_mixing.population
+    revision: '1'
+    sha256: 9c80086f13f6d118a02374a33723bb3ae66b7fed17a002cd65f793cd8edb2eea
+  - id: planetlib.spectroscopy.line_mixing.downward
+    revision: '1'
+    sha256: 78bbaf3f294bb9747ddc8df46d4395fa088ef07bed6588da0460726f8cda6f73
+  - id: planetlib.spectroscopy.line_mixing.balance
+    revision: '1'
+    sha256: 5fb692b623300cf28a529ea8b5653fe017678acdad5bb111820fd3d0c3021e99
+  - id: planetlib.spectroscopy.line_mixing.coupling
+    revision: '1'
+    sha256: 453289e1c0fd9d1214c42d661efc6c7093d3ae49a8730dfa07b67ea407d285a2
+  - id: planetlib.spectroscopy.line_mixing.diagonal
+    revision: '1'
+    sha256: 1e133dd173fce56ec2376f61e709f4c283a1f29627262d7fadd648c12ab8f7d9
+  - id: planetlib.spectroscopy.line_mixing.response
+    revision: '1'
+    sha256: d826d3853894c5168fdf7dcdf447e5fc8d942d35183f313ba414de9d7119eaee
+  - id: planetlib.spectroscopy.line_mixing.change
+    revision: '1'
+    sha256: cf0e5477455b97a5e2d8408e25ec876e490e992d54039cf58e57b087b12e328d
+  - id: planetlib.spectroscopy.line_mixing.average
+    revision: '1'
+    sha256: 2f9bdb91dd99c0d41e8f295261697d8b99cd6030fb31d2ab537300e5e3998f6f
+  - id: planetlib.spectroscopy.line_mixing.total
+    revision: '1'
+    sha256: 3ff634fba449185fd753d7681e25e41b7235333f1952cafae167bda39659121c
+  binding_pins:
+  - id: exojax.lm.population
+    sha256: 3dd827ad2e03465d5b325f4c91c03ad5ade1ab19c66e4e8add0fad2fb4d1dc9f
+  - id: exojax.lm.downward
+    sha256: f37ecb6ff121515e9f2979df64d3b233e759db5480dcf4d658fb31b487c5ef55
+  - id: exojax.lm.meg
+    sha256: 00918fe759fe022596f37d6dffe9d0f1057828b6e9d3d4197b6bf6201cdc3d4c
+  - id: exojax.lm.diagonal
+    sha256: 5c06e1228165df078c99b75dc43ce7e451274dc5e32920e058002e3a1ceb76d1
+  - id: exojax.lm.solve
+    sha256: afb57310fedcfa8796c4f16bb0ce6fa45e4c7f6a9a232d4f6650a769ab4e3062
+  - id: exojax.lm.delta
+    sha256: 7537cecdd2b9506efe9168a774b954a872cd7f3b2eb76b6bf737fe2095a73226
+  mathematical_model_pins:
+  - id: planetlib.spectroscopy.line_mixing.model
+    revision: '1'
+    sha256: 6f08a1c89da55bf101e9b302488a390a7a535b45a7dabd04cd42679ab9ac3b9d
+- id: exojax.lm.prediction_review.catalog
   subject: exojax.lm.source
   context: exojax.lm.yama_chip1
   method:
     id: exojax.lm.reserve
     revision: '2'
-    description: Subtract the training log likelihood from the joint log likelihood at the training optimum, including the log determinant.
-  equation_pins: *pins
-  binding_pins: *functions
-  evidence: [exojax.lm.data, exojax.lm.yama, exojax.lm.observation]
-  status: supported
+    description: Subtract the training log likelihood from the joint log likelihood
+      at the training optimum, including the log determinant.
+  evidence:
+  - exojax.lm.data
+  - exojax.lm.yama
+  - exojax.lm.observation
   reasons:
-  - Twice the conditional log likelihood gain is 35.08 on the 169 reserved pixels. The physical flux RMS falls from 0.01591 to 0.01349.
-  - The separate whole-chip fit gives an in-sample gain of 29.25 on the same twice-log-likelihood scale.
-  - The mixed solutions reach f = 0.10. This conditional comparison cannot identify a collision rate or its detection significance.
+  - Twice the conditional log likelihood gain is 35.08 on the 169 reserved pixels.
+    The physical flux RMS falls from 0.01591 to 0.01349.
+  - The separate whole-chip fit gives an in-sample gain of 29.25 on the same twice-log-likelihood
+    scale.
+  - The mixed solutions reach f = 0.10. This conditional comparison cannot identify
+    a collision rate or its detection significance.
+  kind: evidence_support
+  claim: exojax.lm.prediction
+  claim_revision: '3'
+  status: supported
+  origin: reviewed
+  equation_pins:
+  - id: planetlib.spectroscopy.line_mixing.population
+    revision: '1'
+    sha256: 9c80086f13f6d118a02374a33723bb3ae66b7fed17a002cd65f793cd8edb2eea
+  - id: planetlib.spectroscopy.line_mixing.downward
+    revision: '1'
+    sha256: 78bbaf3f294bb9747ddc8df46d4395fa088ef07bed6588da0460726f8cda6f73
+  - id: planetlib.spectroscopy.line_mixing.balance
+    revision: '1'
+    sha256: 5fb692b623300cf28a529ea8b5653fe017678acdad5bb111820fd3d0c3021e99
+  - id: planetlib.spectroscopy.line_mixing.coupling
+    revision: '1'
+    sha256: 453289e1c0fd9d1214c42d661efc6c7093d3ae49a8730dfa07b67ea407d285a2
+  - id: planetlib.spectroscopy.line_mixing.diagonal
+    revision: '1'
+    sha256: 1e133dd173fce56ec2376f61e709f4c283a1f29627262d7fadd648c12ab8f7d9
+  - id: planetlib.spectroscopy.line_mixing.response
+    revision: '1'
+    sha256: d826d3853894c5168fdf7dcdf447e5fc8d942d35183f313ba414de9d7119eaee
+  - id: planetlib.spectroscopy.line_mixing.change
+    revision: '1'
+    sha256: cf0e5477455b97a5e2d8408e25ec876e490e992d54039cf58e57b087b12e328d
+  - id: planetlib.spectroscopy.line_mixing.average
+    revision: '1'
+    sha256: 2f9bdb91dd99c0d41e8f295261697d8b99cd6030fb31d2ab537300e5e3998f6f
+  - id: planetlib.spectroscopy.line_mixing.total
+    revision: '1'
+    sha256: 3ff634fba449185fd753d7681e25e41b7235333f1952cafae167bda39659121c
+  binding_pins:
+  - id: exojax.lm.population
+    sha256: 3dd827ad2e03465d5b325f4c91c03ad5ade1ab19c66e4e8add0fad2fb4d1dc9f
+  - id: exojax.lm.downward
+    sha256: f37ecb6ff121515e9f2979df64d3b233e759db5480dcf4d658fb31b487c5ef55
+  - id: exojax.lm.meg
+    sha256: 00918fe759fe022596f37d6dffe9d0f1057828b6e9d3d4197b6bf6201cdc3d4c
+  - id: exojax.lm.diagonal
+    sha256: 5c06e1228165df078c99b75dc43ce7e451274dc5e32920e058002e3a1ceb76d1
+  - id: exojax.lm.solve
+    sha256: afb57310fedcfa8796c4f16bb0ce6fa45e4c7f6a9a232d4f6650a769ab4e3062
+  - id: exojax.lm.delta
+    sha256: 7537cecdd2b9506efe9168a774b954a872cd7f3b2eb76b6bf737fe2095a73226
+  mathematical_model_pins:
+  - id: planetlib.spectroscopy.line_mixing.model
+    revision: '1'
+    sha256: 6f08a1c89da55bf101e9b302488a390a7a535b45a7dabd04cd42679ab9ac3b9d
+follow_ups:
+- id: exojax.lm.refine
+  target_kind: claim
+  target: exojax.lm.numerics
+  revision: '2'
+  action: Isolate the effects of the grid, rotational sampling, margins and PreMODIT
+    compression on absolute flux.
+  requires: []
+  completion: Demonstrate changes below 0.01 pixel errors throughout the spectrum.
+    Record the line group sensitivity separately.
+  sources: []
+- id: exojax.lm.calibrate
+  target_kind: claim
+  target: exojax.lm.prediction
+  revision: '3'
+  action: Constrain CO transfer with independent H2 and He measurements and test sensitivity
+    to the atmosphere and truncation.
+  requires: []
+  completion: Evaluate a separately calibrated model on fresh data with a specified
+    noise model and report any boundary solutions.
+  sources: []
+follow_up_resolutions: []
+migration: null
+equations:
+- id: planetlib.spectroscopy.line_mixing.average
+  revision: '1'
+  description: Doppler average of the absorption change.
+  scope: Pair opposite velocities of the same standard normal variable for both profiles.
+  symbols:
+    u:
+      latex: u
+      description: Common standardized molecular velocity
+      unit: '1'
+    R:
+      latex: R
+      description: Real part of the response difference before division by pi
+      unit: cm^2 molecule^-1
+    delta:
+      latex: \Delta\sigma
+      description: Doppler-averaged cross section change
+      unit: cm^2 molecule^-1
+  assumptions: []
+  evidence:
+  - planetlib.spectroscopy.line_mixing.source
+  sympy:
+    format: sympy-srepr-v1
+    expression: Equality(Symbol('delta'), Integral(Mul(Rational(1, 2), Pow(Integer(2),
+      Rational(1, 2)), Pow(pi, Rational(-3, 2)), Add(Function('R')(Mul(Integer(-1),
+      Symbol('u'))), Function('R')(Symbol('u'))), exp(Mul(Integer(-1), Rational(1,
+      2), Pow(Symbol('u'), Integer(2))))), Tuple(Symbol('u'), Integer(0), oo)))
+- id: planetlib.spectroscopy.line_mixing.balance
+  revision: '1'
+  description: Reverse transfer by detailed balance.
+  scope: For the same ordered pair use the LTE weights of the lower states.
+  symbols:
+    i:
+      latex: i
+      description: Row index
+      unit: '1'
+    j:
+      latex: j
+      description: Column index
+      unit: '1'
+    rho:
+      latex: \rho
+      description: Unnormalized LTE population
+      unit: '1'
+    K:
+      latex: K
+      description: Transfer magnitude from column to row
+      unit: cm^-1
+  assumptions: []
+  evidence:
+  - planetlib.spectroscopy.line_mixing.source
+  sympy:
+    format: sympy-srepr-v1
+    expression: Equality(Mul(Function('K')(Symbol('j'), Symbol('i')), Function('rho')(Symbol('i'))),
+      Mul(Function('K')(Symbol('i'), Symbol('j')), Function('rho')(Symbol('j'))))
+- id: planetlib.spectroscopy.line_mixing.change
+  revision: '1'
+  description: Coupled minus independent response.
+  scope: Use a bilinear product without conjugation. R and B are real for real velocity.
+  symbols:
+    i:
+      latex: i
+      description: Row index
+      unit: '1'
+    j:
+      latex: j
+      description: Column index
+      unit: '1'
+    N:
+      latex: N
+      description: Number of selected transitions
+      unit: '1'
+    C:
+      latex: C
+      description: Population-weighted coupling
+      unit: cm^-1
+    a:
+      latex: a
+      description: Signed square root of the LTE line strength in the coupling basis
+      unit: (cm molecule^-1)^0.5
+    u:
+      latex: u
+      description: Common standardized molecular velocity
+      unit: '1'
+    d:
+      latex: d
+      description: Independent response denominator
+      unit: cm^-1
+    y:
+      latex: y
+      description: Coupled response amplitude
+      unit: cm (cm molecule^-1)^0.5
+    R:
+      latex: R
+      description: Real part of the response difference before division by pi
+      unit: cm^2 molecule^-1
+    B:
+      latex: B
+      description: Imaginary part of the response difference before division by pi
+      unit: cm^2 molecule^-1
+  assumptions: []
+  evidence:
+  - planetlib.spectroscopy.line_mixing.source
+  sympy:
+    format: sympy-srepr-v1
+    expression: Equality(Add(Mul(I, Function('B')(Symbol('u'))), Function('R')(Symbol('u'))),
+      Mul(Integer(-1), Sum(Mul(Function('C')(Symbol('i'), Symbol('j')), Function('a')(Symbol('i')),
+      Pow(Function('d')(Symbol('i'), Symbol('u')), Integer(-1)), Function('y')(Symbol('j'),
+      Symbol('u'))), Tuple(Symbol('j'), Integer(1), Symbol('N')), Tuple(Symbol('i'),
+      Integer(1), Symbol('N')))))
+- id: planetlib.spectroscopy.line_mixing.coupling
+  revision: '1'
+  description: Symmetric off-diagonal entry.
+  scope: For distinct indices. Set the diagonal to zero. Sum partner contributions
+    once before solving.
+  symbols:
+    i:
+      latex: i
+      description: Row index
+      unit: '1'
+    j:
+      latex: j
+      description: Column index
+      unit: '1'
+    rho:
+      latex: \rho
+      description: Unnormalized LTE population
+      unit: '1'
+    K:
+      latex: K
+      description: Transfer magnitude from column to row
+      unit: cm^-1
+    C:
+      latex: C
+      description: Population-weighted coupling
+      unit: cm^-1
+  assumptions: []
+  evidence:
+  - planetlib.spectroscopy.line_mixing.source
+  sympy:
+    format: sympy-srepr-v1
+    expression: Equality(Function('C')(Symbol('i'), Symbol('j')), Mul(Integer(-1),
+      Pow(Mul(Pow(Function('rho')(Symbol('i')), Integer(-1)), Function('rho')(Symbol('j'))),
+      Rational(1, 2)), Function('K')(Symbol('i'), Symbol('j'))))
+- id: planetlib.spectroscopy.line_mixing.diagonal
+  revision: '1'
+  description: Independent denominator.
+  scope: At fixed evaluation wavenumber use one velocity for all lines.
+  symbols:
+    j:
+      latex: j
+      description: Column index
+      unit: '1'
+    nu:
+      latex: \nu
+      description: Evaluation wavenumber
+      unit: cm^-1
+    center:
+      latex: \nu_0
+      description: Line center
+      unit: cm^-1
+    gamma:
+      latex: \gamma
+      description: Lorentz half width at half maximum
+      unit: cm^-1
+    sigmaD:
+      latex: \sigma_D
+      description: Doppler standard deviation
+      unit: cm^-1
+    u:
+      latex: u
+      description: Common standardized molecular velocity
+      unit: '1'
+    d:
+      latex: d
+      description: Independent response denominator
+      unit: cm^-1
+  assumptions: []
+  evidence:
+  - planetlib.spectroscopy.line_mixing.source
+  sympy:
+    format: sympy-srepr-v1
+    expression: Equality(Function('d')(Symbol('j'), Symbol('u')), Add(Mul(I, Add(Mul(Integer(-1),
+      Symbol('nu')), Mul(Symbol('u'), Function('sigmaD')(Symbol('j'))), Function('center')(Symbol('j')))),
+      Function('gamma')(Symbol('j'))))
+- id: planetlib.spectroscopy.line_mixing.downward
+  revision: '1'
+  description: Modified exponential gap rate.
+  scope: Use E(j) > E(i). The higher energy sets the shape even across a branch turnover.
+  symbols:
+    i:
+      latex: i
+      description: Row index
+      unit: '1'
+    j:
+      latex: j
+      description: Column index
+      unit: '1'
+    T:
+      latex: T
+      description: Layer temperature
+      unit: K
+    E:
+      latex: E
+      description: Lower-state energy relative to the adopted band origin
+      unit: cm^-1
+    c2:
+      latex: c_2
+      description: Second radiation constant hc/k_B
+      unit: cm K
+    P:
+      latex: P
+      description: Partial pressure of one collision partner
+      unit: bar
+    a1:
+      latex: a_1
+      description: Transfer scale at the layer temperature
+      unit: cm^-1 bar^-1
+    a2:
+      latex: a_2
+      description: MEG shape denominator
+      unit: '1'
+    a3:
+      latex: a_3
+      description: MEG gap coefficient
+      unit: '1'
+    a4:
+      latex: a_4
+      description: MEG energy coefficient
+      unit: '1'
+    K:
+      latex: K
+      description: Transfer magnitude from column to row
+      unit: cm^-1
+  assumptions: []
+  evidence:
+  - planetlib.spectroscopy.line_mixing.source
+  sympy:
+    format: sympy-srepr-v1
+    expression: Equality(Function('K')(Symbol('i'), Symbol('j')), Mul(Symbol('P'),
+      Symbol('a1'), Pow(Add(Integer(1), Mul(Pow(Symbol('T'), Integer(-1)), Symbol('a4'),
+      Symbol('c2'), Function('E')(Symbol('j')))), Integer(-2)), Pow(Add(Integer(1),
+      Mul(Pow(Symbol('T'), Integer(-1)), Pow(Symbol('a2'), Integer(-1)), Symbol('a4'),
+      Symbol('c2'), Function('E')(Symbol('j')))), Integer(2)), exp(Mul(Integer(-1),
+      Pow(Symbol('T'), Integer(-1)), Symbol('a3'), Symbol('c2'), Add(Mul(Integer(-1),
+      Function('E')(Symbol('i'))), Function('E')(Symbol('j')))))))
+- id: planetlib.spectroscopy.line_mixing.population
+  revision: '1'
+  description: LTE weight of a lower level.
+  scope: The common partition function cancels in all ratios.
+  symbols:
+    j:
+      latex: j
+      description: Column index
+      unit: '1'
+    T:
+      latex: T
+      description: Layer temperature
+      unit: K
+    E:
+      latex: E
+      description: Lower-state energy relative to the adopted band origin
+      unit: cm^-1
+    g:
+      latex: g
+      description: Lower-state statistical weight
+      unit: '1'
+    c2:
+      latex: c_2
+      description: Second radiation constant hc/k_B
+      unit: cm K
+    rho:
+      latex: \rho
+      description: Unnormalized LTE population
+      unit: '1'
+  assumptions: []
+  evidence:
+  - planetlib.spectroscopy.line_mixing.source
+  sympy:
+    format: sympy-srepr-v1
+    expression: Equality(Function('rho')(Symbol('j')), Mul(Function('g')(Symbol('j')),
+      exp(Mul(Integer(-1), Pow(Symbol('T'), Integer(-1)), Symbol('c2'), Function('E')(Symbol('j'))))))
+- id: planetlib.spectroscopy.line_mixing.response
+  revision: '1'
+  description: Complex linear solve.
+  scope: Require positive definite damping from the Lorentz widths and the coupling
+    matrix.
+  symbols:
+    i:
+      latex: i
+      description: Row index
+      unit: '1'
+    j:
+      latex: j
+      description: Column index
+      unit: '1'
+    N:
+      latex: N
+      description: Number of selected transitions
+      unit: '1'
+    C:
+      latex: C
+      description: Population-weighted coupling
+      unit: cm^-1
+    a:
+      latex: a
+      description: Signed square root of the LTE line strength in the coupling basis
+      unit: (cm molecule^-1)^0.5
+    u:
+      latex: u
+      description: Common standardized molecular velocity
+      unit: '1'
+    d:
+      latex: d
+      description: Independent response denominator
+      unit: cm^-1
+    y:
+      latex: y
+      description: Coupled response amplitude
+      unit: cm (cm molecule^-1)^0.5
+  assumptions: []
+  evidence:
+  - planetlib.spectroscopy.line_mixing.source
+  sympy:
+    format: sympy-srepr-v1
+    expression: Equality(Add(Mul(Function('d')(Symbol('i'), Symbol('u')), Function('y')(Symbol('i'),
+      Symbol('u'))), Sum(Mul(Function('C')(Symbol('i'), Symbol('j')), Function('y')(Symbol('j'),
+      Symbol('u'))), Tuple(Symbol('j'), Integer(1), Symbol('N')))), Function('a')(Symbol('i')))
+- id: planetlib.spectroscopy.line_mixing.total
+  revision: '1'
+  description: Addition to the full baseline.
+  scope: Include the selected independent group once in the baseline with matching
+    strengths and widths.
+  symbols:
+    delta:
+      latex: \Delta\sigma
+      description: Doppler-averaged cross section change
+      unit: cm^2 molecule^-1
+    base:
+      latex: \sigma_0
+      description: Full independent cross section
+      unit: cm^2 molecule^-1
+    total:
+      latex: \sigma
+      description: Corrected cross section
+      unit: cm^2 molecule^-1
+  assumptions: []
+  evidence:
+  - planetlib.spectroscopy.line_mixing.source
+  sympy:
+    format: sympy-srepr-v1
+    expression: Equality(Symbol('total'), Add(Symbol('base'), Symbol('delta')))
+bindings:
+- id: exojax.lm.population
+  equation:
+    id: planetlib.spectroscopy.line_mixing.population
+    revision: '1'
+  subject: exojax.lm.source
+  source: src/exojax/opacity/line_mixing.py
+  symbol: meg_coupling
+  arguments:
+    T:
+      symbol: T
+      scale: 1.0
+      offset: 0.0
+    elower:
+      symbol: E
+      scale: 1.0
+      offset: 0.0
+    g_lower:
+      symbol: g
+      scale: 1.0
+      offset: 0.0
+  result: null
+  constants: {}
+  note: Use log populations internally, with hcperk for c2.
+- id: exojax.lm.downward
+  equation:
+    id: planetlib.spectroscopy.line_mixing.downward
+    revision: '1'
+  subject: exojax.lm.source
+  source: src/exojax/opacity/line_mixing.py
+  symbol: meg_coupling
+  arguments:
+    T:
+      symbol: T
+      scale: 1.0
+      offset: 0.0
+    P:
+      symbol: P
+      scale: 1.0
+      offset: 0.0
+    elower:
+      symbol: E
+      scale: 1.0
+      offset: 0.0
+    a1:
+      symbol: a1
+      scale: 1.0
+      offset: 0.0
+    a2:
+      symbol: a2
+      scale: 1.0
+      offset: 0.0
+    a3:
+      symbol: a3
+      scale: 1.0
+      offset: 0.0
+    a4:
+      symbol: a4
+      scale: 1.0
+      offset: 0.0
+  result: null
+  constants: {}
+  note: Evaluate the gap from the higher lower-state energy. The rate is internal.
+- id: exojax.lm.meg
+  equation:
+    id: planetlib.spectroscopy.line_mixing.coupling
+    revision: '1'
+  subject: exojax.lm.source
+  source: src/exojax/opacity/line_mixing.py
+  symbol: meg_coupling
+  arguments: {}
+  result: C
+  constants: {}
+  note: Detailed balance is implicit in the signed log population ratio. Return one
+    symmetric zero-diagonal matrix per partner.
+- id: exojax.lm.diagonal
+  equation:
+    id: planetlib.spectroscopy.line_mixing.diagonal
+    revision: '1'
+  subject: exojax.lm.source
+  source: src/exojax/opacity/line_mixing.py
+  symbol: delta_xsvector
+  arguments:
+    nu_grid:
+      symbol: nu
+      scale: 1.0
+      offset: 0.0
+    nu_lines:
+      symbol: center
+      scale: 1.0
+      offset: 0.0
+    sigmaD:
+      symbol: sigmaD
+      scale: 1.0
+      offset: 0.0
+    gammaL:
+      symbol: gamma
+      scale: 1.0
+      offset: 0.0
+  result: null
+  constants: {}
+  note: The solver shifts the integration path to u = t - 2i, adding two Doppler widths
+    to the real diagonal.
+- id: exojax.lm.solve
+  equation:
+    id: planetlib.spectroscopy.line_mixing.response
+    revision: '1'
+  subject: exojax.lm.source
+  source: src/exojax/opacity/line_mixing.py
+  symbol: delta_xsvector
+  arguments:
+    amplitude:
+      symbol: a
+      scale: 1.0
+      offset: 0.0
+    coupling:
+      symbol: C
+      scale: 1.0
+      offset: 0.0
+  result: null
+  constants: {}
+  note: Solve for y internally. Use an ordinary transpose in the bilinear change.
+- id: exojax.lm.delta
+  equation:
+    id: planetlib.spectroscopy.line_mixing.average
+    revision: '1'
+  subject: exojax.lm.source
+  source: src/exojax/opacity/line_mixing.py
+  symbol: delta_xsvector
+  arguments: {}
+  result: delta
+  constants: {}
+  note: Weight the full complex change by exp(2 + 2it) at standard-normal nodes t
+    before taking the real part. The example adds the result to the full PreMODIT
+    baseline before optical depth.
+decisions:
+- id: exojax.lm.integration
+  revision: '1'
+  question: How should a selected group enter the layer opacity?
+  scope: An optional correction with no changes to OpaPremodit, its caches or radiative
+    transfer.
+  options:
+  - id: additive
+    description: In examples/luh16a_line_mixing.py select upper/lower state ID pairs
+      outside JIT before compression. Require each pair in the active baseline exactly
+      once. Prepare line_strength, gamma_exomol and doppler_sigma per layer. In src/exojax/opacity/line_mixing.py
+      separate the MEG builder from the JAX kernel delta_xsvector(nu_grid, nu_lines,
+      amplitude, sigmaD, gammaL, C). It maps a grid of length M, four length-N vectors
+      and an N by N matrix to M corrections. Batch frequencies and layers to bound
+      memory. Add the result to OpaPremodit.xsmatrix(Tarr, Parr) on its padded grid
+      before converting cross sections to optical depth.
+  selected: additive
+  reasons:
+  - The off-diagonal term isolates mixing and recovers the original PreMODIT output
+    at zero coupling.
+  - Another band or molecule can supply its own line IDs, signed amplitudes, widths
+    and coupling matrix.
+  basis:
+  - kind: evidence
+    id: exojax.lm.base
+    sha256: 016854ef912b3b2f6dbfd1d2bf59a4fd8ff42bc44383adb4b751143423a44a30
+  - kind: evidence
+    id: exojax.lm.data
+    sha256: a3283942c103356a8cf28dc273177abd38301ce200e4dfc8b7beb60fbf1547d8
+  limitations:
+  - PreMODIT interpolation error remains. A saved grid alone cannot establish line
+    membership.
+  reconsider_when:
+  - Grid error or omitted couplings change the predicted signal appreciably.
+  subject: exojax.lm.baseline
+  context: null
+  supersedes: null
+quantities:
+- id: planetlib.spectroscopy.line_mixing.quantity.B
+  revision: '1'
+  latex: B
+  description: Imaginary part of the response difference before division by pi
+  unit: cm^2 molecule^-1
+  domain: Real
+  coordinates:
+  - id: planetlib.spectroscopy.line_mixing.quantity.u
+    revision: '1'
+- id: planetlib.spectroscopy.line_mixing.quantity.C
+  revision: '1'
+  latex: C
+  description: Population-weighted coupling
+  unit: cm^-1
+  domain: Real symmetric with zero diagonal
+  coordinates:
+  - id: planetlib.spectroscopy.line_mixing.quantity.i
+    revision: '1'
+  - id: planetlib.spectroscopy.line_mixing.quantity.j
+    revision: '1'
+- id: planetlib.spectroscopy.line_mixing.quantity.E
+  revision: '1'
+  latex: E
+  description: Lower-state energy relative to the adopted band origin
+  unit: cm^-1
+  domain: Nonnegative and distinct
+  coordinates:
+  - id: planetlib.spectroscopy.line_mixing.quantity.j
+    revision: '1'
+- id: planetlib.spectroscopy.line_mixing.quantity.K
+  revision: '1'
+  latex: K
+  description: Transfer magnitude from column to row
+  unit: cm^-1
+  domain: Nonnegative off diagonal
+  coordinates:
+  - id: planetlib.spectroscopy.line_mixing.quantity.i
+    revision: '1'
+  - id: planetlib.spectroscopy.line_mixing.quantity.j
+    revision: '1'
+- id: planetlib.spectroscopy.line_mixing.quantity.N
+  revision: '1'
+  latex: N
+  description: Number of selected transitions
+  unit: '1'
+  domain: Positive integer
+  coordinates: []
+- id: planetlib.spectroscopy.line_mixing.quantity.P
+  revision: '1'
+  latex: P
+  description: Partial pressure of one collision partner
+  unit: bar
+  domain: Nonnegative
+  coordinates: []
+- id: planetlib.spectroscopy.line_mixing.quantity.R
+  revision: '1'
+  latex: R
+  description: Real part of the response difference before division by pi
+  unit: cm^2 molecule^-1
+  domain: Real
+  coordinates:
+  - id: planetlib.spectroscopy.line_mixing.quantity.u
+    revision: '1'
+- id: planetlib.spectroscopy.line_mixing.quantity.T
+  revision: '1'
+  latex: T
+  description: Layer temperature
+  unit: K
+  domain: Positive
+  coordinates: []
+- id: planetlib.spectroscopy.line_mixing.quantity.a
+  revision: '1'
+  latex: a
+  description: Signed square root of the LTE line strength in the coupling basis
+  unit: (cm molecule^-1)^0.5
+  domain: Real
+  coordinates:
+  - id: planetlib.spectroscopy.line_mixing.quantity.j
+    revision: '1'
+- id: planetlib.spectroscopy.line_mixing.quantity.a1
+  revision: '1'
+  latex: a_1
+  description: Transfer scale at the layer temperature
+  unit: cm^-1 bar^-1
+  domain: Nonnegative
+  coordinates: []
+- id: planetlib.spectroscopy.line_mixing.quantity.a2
+  revision: '1'
+  latex: a_2
+  description: MEG shape denominator
+  unit: '1'
+  domain: Positive
+  coordinates: []
+- id: planetlib.spectroscopy.line_mixing.quantity.a3
+  revision: '1'
+  latex: a_3
+  description: MEG gap coefficient
+  unit: '1'
+  domain: Nonnegative
+  coordinates: []
+- id: planetlib.spectroscopy.line_mixing.quantity.a4
+  revision: '1'
+  latex: a_4
+  description: MEG energy coefficient
+  unit: '1'
+  domain: Nonnegative
+  coordinates: []
+- id: planetlib.spectroscopy.line_mixing.quantity.base
+  revision: '1'
+  latex: \sigma_0
+  description: Full independent cross section
+  unit: cm^2 molecule^-1
+  domain: Nonnegative
+  coordinates: []
+- id: planetlib.spectroscopy.line_mixing.quantity.c2
+  revision: '1'
+  latex: c_2
+  description: Second radiation constant hc/k_B
+  unit: cm K
+  domain: Positive
+  coordinates: []
+- id: planetlib.spectroscopy.line_mixing.quantity.center
+  revision: '1'
+  latex: \nu_0
+  description: Line center
+  unit: cm^-1
+  domain: Positive
+  coordinates:
+  - id: planetlib.spectroscopy.line_mixing.quantity.j
+    revision: '1'
+- id: planetlib.spectroscopy.line_mixing.quantity.d
+  revision: '1'
+  latex: d
+  description: Independent response denominator
+  unit: cm^-1
+  domain: Complex
+  coordinates:
+  - id: planetlib.spectroscopy.line_mixing.quantity.j
+    revision: '1'
+  - id: planetlib.spectroscopy.line_mixing.quantity.u
+    revision: '1'
+- id: planetlib.spectroscopy.line_mixing.quantity.delta
+  revision: '1'
+  latex: \Delta\sigma
+  description: Doppler-averaged cross section change
+  unit: cm^2 molecule^-1
+  domain: Real
+  coordinates: []
+- id: planetlib.spectroscopy.line_mixing.quantity.g
+  revision: '1'
+  latex: g
+  description: Lower-state statistical weight
+  unit: '1'
+  domain: Positive
+  coordinates:
+  - id: planetlib.spectroscopy.line_mixing.quantity.j
+    revision: '1'
+- id: planetlib.spectroscopy.line_mixing.quantity.gamma
+  revision: '1'
+  latex: \gamma
+  description: Lorentz half width at half maximum
+  unit: cm^-1
+  domain: Positive
+  coordinates:
+  - id: planetlib.spectroscopy.line_mixing.quantity.j
+    revision: '1'
+- id: planetlib.spectroscopy.line_mixing.quantity.i
+  revision: '1'
+  latex: i
+  description: Row index
+  unit: '1'
+  domain: 1 through N
+  coordinates: []
+- id: planetlib.spectroscopy.line_mixing.quantity.j
+  revision: '1'
+  latex: j
+  description: Column index
+  unit: '1'
+  domain: 1 through N
+  coordinates: []
+- id: planetlib.spectroscopy.line_mixing.quantity.nu
+  revision: '1'
+  latex: \nu
+  description: Evaluation wavenumber
+  unit: cm^-1
+  domain: Positive
+  coordinates: []
+- id: planetlib.spectroscopy.line_mixing.quantity.rho
+  revision: '1'
+  latex: \rho
+  description: Unnormalized LTE population
+  unit: '1'
+  domain: Positive
+  coordinates:
+  - id: planetlib.spectroscopy.line_mixing.quantity.j
+    revision: '1'
+- id: planetlib.spectroscopy.line_mixing.quantity.sigmaD
+  revision: '1'
+  latex: \sigma_D
+  description: Doppler standard deviation
+  unit: cm^-1
+  domain: Positive
+  coordinates:
+  - id: planetlib.spectroscopy.line_mixing.quantity.j
+    revision: '1'
+- id: planetlib.spectroscopy.line_mixing.quantity.total
+  revision: '1'
+  latex: \sigma
+  description: Corrected cross section
+  unit: cm^2 molecule^-1
+  domain: Nonnegative for a consistent baseline
+  coordinates: []
+- id: planetlib.spectroscopy.line_mixing.quantity.u
+  revision: '1'
+  latex: u
+  description: Common standardized molecular velocity
+  unit: '1'
+  domain: Real
+  coordinates: []
+- id: planetlib.spectroscopy.line_mixing.quantity.y
+  revision: '1'
+  latex: y
+  description: Coupled response amplitude
+  unit: cm (cm molecule^-1)^0.5
+  domain: Complex
+  coordinates:
+  - id: planetlib.spectroscopy.line_mixing.quantity.j
+    revision: '1'
+  - id: planetlib.spectroscopy.line_mixing.quantity.u
+    revision: '1'
+mathematical_models:
+- id: planetlib.spectroscopy.line_mixing.model
+  revision: '1'
+  description: A finite group changes a full independent cross section through collision-induced
+    transfer.
+  scope: At a fixed wavenumber in one LTE layer. Use one isotopologue, one velocity
+    and positive definite damping. A zero collision matrix gives zero correction by
+    continuity.
+  quantities:
+    i:
+      quantity:
+        id: planetlib.spectroscopy.line_mixing.quantity.i
+        revision: '1'
+      role: coordinate
+    j:
+      quantity:
+        id: planetlib.spectroscopy.line_mixing.quantity.j
+        revision: '1'
+      role: coordinate
+    N:
+      quantity:
+        id: planetlib.spectroscopy.line_mixing.quantity.N
+        revision: '1'
+      role: parameter
+    T:
+      quantity:
+        id: planetlib.spectroscopy.line_mixing.quantity.T
+        revision: '1'
+      role: input
+    E:
+      quantity:
+        id: planetlib.spectroscopy.line_mixing.quantity.E
+        revision: '1'
+      role: input
+    g:
+      quantity:
+        id: planetlib.spectroscopy.line_mixing.quantity.g
+        revision: '1'
+      role: input
+    c2:
+      quantity:
+        id: planetlib.spectroscopy.line_mixing.quantity.c2
+        revision: '1'
+      role: parameter
+    P:
+      quantity:
+        id: planetlib.spectroscopy.line_mixing.quantity.P
+        revision: '1'
+      role: input
+    a1:
+      quantity:
+        id: planetlib.spectroscopy.line_mixing.quantity.a1
+        revision: '1'
+      role: parameter
+    a2:
+      quantity:
+        id: planetlib.spectroscopy.line_mixing.quantity.a2
+        revision: '1'
+      role: parameter
+    a3:
+      quantity:
+        id: planetlib.spectroscopy.line_mixing.quantity.a3
+        revision: '1'
+      role: parameter
+    a4:
+      quantity:
+        id: planetlib.spectroscopy.line_mixing.quantity.a4
+        revision: '1'
+      role: parameter
+    rho:
+      quantity:
+        id: planetlib.spectroscopy.line_mixing.quantity.rho
+        revision: '1'
+      role: derived
+    K:
+      quantity:
+        id: planetlib.spectroscopy.line_mixing.quantity.K
+        revision: '1'
+      role: derived
+    C:
+      quantity:
+        id: planetlib.spectroscopy.line_mixing.quantity.C
+        revision: '1'
+      role: derived
+    nu:
+      quantity:
+        id: planetlib.spectroscopy.line_mixing.quantity.nu
+        revision: '1'
+      role: coordinate
+    center:
+      quantity:
+        id: planetlib.spectroscopy.line_mixing.quantity.center
+        revision: '1'
+      role: input
+    gamma:
+      quantity:
+        id: planetlib.spectroscopy.line_mixing.quantity.gamma
+        revision: '1'
+      role: input
+    sigmaD:
+      quantity:
+        id: planetlib.spectroscopy.line_mixing.quantity.sigmaD
+        revision: '1'
+      role: input
+    a:
+      quantity:
+        id: planetlib.spectroscopy.line_mixing.quantity.a
+        revision: '1'
+      role: input
+    u:
+      quantity:
+        id: planetlib.spectroscopy.line_mixing.quantity.u
+        revision: '1'
+      role: coordinate
+    d:
+      quantity:
+        id: planetlib.spectroscopy.line_mixing.quantity.d
+        revision: '1'
+      role: derived
+    y:
+      quantity:
+        id: planetlib.spectroscopy.line_mixing.quantity.y
+        revision: '1'
+      role: unknown
+    R:
+      quantity:
+        id: planetlib.spectroscopy.line_mixing.quantity.R
+        revision: '1'
+      role: derived
+    B:
+      quantity:
+        id: planetlib.spectroscopy.line_mixing.quantity.B
+        revision: '1'
+      role: derived
+    delta:
+      quantity:
+        id: planetlib.spectroscopy.line_mixing.quantity.delta
+        revision: '1'
+      role: derived
+    base:
+      quantity:
+        id: planetlib.spectroscopy.line_mixing.quantity.base
+        revision: '1'
+      role: input
+    total:
+      quantity:
+        id: planetlib.spectroscopy.line_mixing.quantity.total
+        revision: '1'
+      role: derived
+  relations:
+  - id: population
+    equation:
+      id: planetlib.spectroscopy.line_mixing.population
+      revision: '1'
+    kind: equation
+    role: LTE weight of a lower level
+    quantities:
+      j: j
+      T: T
+      E: E
+      g: g
+      c2: c2
+      rho: rho
+  - id: downward
+    equation:
+      id: planetlib.spectroscopy.line_mixing.downward
+      revision: '1'
+    kind: equation
+    role: Modified exponential gap rate
+    quantities:
+      i: i
+      j: j
+      T: T
+      E: E
+      c2: c2
+      P: P
+      a1: a1
+      a2: a2
+      a3: a3
+      a4: a4
+      K: K
+  - id: balance
+    equation:
+      id: planetlib.spectroscopy.line_mixing.balance
+      revision: '1'
+    kind: equation
+    role: Reverse transfer by detailed balance
+    quantities:
+      i: i
+      j: j
+      rho: rho
+      K: K
+  - id: coupling
+    equation:
+      id: planetlib.spectroscopy.line_mixing.coupling
+      revision: '1'
+    kind: equation
+    role: Symmetric off-diagonal entry
+    quantities:
+      i: i
+      j: j
+      rho: rho
+      K: K
+      C: C
+  - id: diagonal
+    equation:
+      id: planetlib.spectroscopy.line_mixing.diagonal
+      revision: '1'
+    kind: equation
+    role: Independent denominator
+    quantities:
+      j: j
+      nu: nu
+      center: center
+      gamma: gamma
+      sigmaD: sigmaD
+      u: u
+      d: d
+  - id: response
+    equation:
+      id: planetlib.spectroscopy.line_mixing.response
+      revision: '1'
+    kind: equation
+    role: Complex linear solve
+    quantities:
+      i: i
+      j: j
+      N: N
+      C: C
+      a: a
+      u: u
+      d: d
+      y: y
+  - id: change
+    equation:
+      id: planetlib.spectroscopy.line_mixing.change
+      revision: '1'
+    kind: equation
+    role: Coupled minus independent response
+    quantities:
+      i: i
+      j: j
+      N: N
+      C: C
+      a: a
+      u: u
+      d: d
+      y: y
+      R: R
+      B: B
+  - id: average
+    equation:
+      id: planetlib.spectroscopy.line_mixing.average
+      revision: '1'
+    kind: equation
+    role: Doppler average of the absorption change
+    quantities:
+      u: u
+      R: R
+      delta: delta
+  - id: total
+    equation:
+      id: planetlib.spectroscopy.line_mixing.total
+      revision: '1'
+    kind: equation
+    role: Addition to the full baseline
+    quantities:
+      delta: delta
+      base: base
+      total: total
