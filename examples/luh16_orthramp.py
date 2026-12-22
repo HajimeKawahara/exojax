@@ -8,9 +8,8 @@ and fitting. Compare the two extensions on those pixels without refitting.
 Fixed T(P), bulk composition, gravity and independent pixel errors make
 this a conditional model search. The scores do not give detection significance.
 
-In examples/, install the standalone OrthRAMP package with
-``python -m pip install -r requirements-orthramp.txt``.
-Run ``python luh16_write_spectrum.py`` to prepare the four
+Install the standalone package with ``python -m pip install orthramp==0.0.1``.
+In examples/, run ``python luh16_write_spectrum.py`` to prepare the four
 PreMODIT caches and H2-H2 and H2-He CIA files. Export CO2 isotope 1
 over 4262-4373 cm^-1 in HITRAN .par format from https://hitran.org/lbl/.
 Then run ``python luh16_orthramp.py /path/to/CO2.par``.

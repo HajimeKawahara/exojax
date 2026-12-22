@@ -272,8 +272,9 @@ insufficient for this provider policy. A recorded contradiction is allowed only
 as the native `recorded_support` outcome; structural, binding, source or artifact
 failures still fail CI.
 
-For the six initial contracts, OrthRAMP and line mixing, checks restore `src/` and
-each Subject's selected files from its recorded Git revision. These
+For the six initial contracts, OrthRAMP and line mixing, checks restore the
+recorded `src/` files, `pyproject.toml` when referenced, and each Subject's
+selected files from its recorded Git revision. These
 include the OrthRAMP example, tests and plotting code. Retained execution
 artifacts and Git-restored sources remain subject to their recorded
 hashes. The two legacy `source_snapshot/` paths and the recorded optional

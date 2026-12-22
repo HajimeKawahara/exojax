@@ -26,13 +26,9 @@ def test_only_orthramp_calls_require_the_optional_package(monkeypatch, module):
     forecast = linear_gaussian_diagnostics([[1.0]], [1.0], [1.0])
     assert_allclose(forecast["posterior_cov"], [[0.5]])
     assert normal_space_diagnostics is orthramp
-    with pytest.raises(
-        ModuleNotFoundError, match="pip install .*HajimeKawahara/orthramp"
-    ):
+    with pytest.raises(ModuleNotFoundError, match="pip install orthramp"):
         orthramp([1], [[1]], [[1]], [1])
-    with pytest.raises(
-        ModuleNotFoundError, match="pip install .*HajimeKawahara/orthramp"
-    ):
+    with pytest.raises(ModuleNotFoundError, match="pip install orthramp"):
         select_orthramp_windows([1, 2], [1, 2], [1], half_width=1)
 
 

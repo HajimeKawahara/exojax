@@ -65,6 +65,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+orthramp = ["orthramp==0.0.1"]
 # PyExoCross 1.1.16 requires NumPy <2 and Python <3.13. RADIS 0.17+
 # requires NumPy 2; Zarr 2 keeps the optional environment compatible.
 pyexocross = ["pyexocross==1.1.16", "radis<0.17", "zarr<3"]

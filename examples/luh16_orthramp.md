@@ -12,12 +12,18 @@ addition at a time. Positive Δχ² means improvement.
 
 ## Install OrthRAMP
 
-The HF search and model-based window selection use
-[OrthRAMP 0.0.1](https://github.com/HajimeKawahara/orthramp/releases/tag/v0.0.1).
-From the root of this checkout, install the release wheel with
+The HF search and model-based window selection use the separate
+[OrthRAMP package](https://pypi.org/project/orthramp/). If ExoJAX is
+already installed, add the version tested here with
 
 ```sh
-python -m pip install -r examples/requirements-orthramp.txt
+python -m pip install orthramp==0.0.1
+```
+
+To install both packages together from the root of this ExoJAX checkout, run
+
+```sh
+python -m pip install ".[orthramp]"
 ```
 
 Import the functions directly from `orthramp`. Existing imports from
