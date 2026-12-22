@@ -7,8 +7,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.ticker import MaxNLocator
-
-from exojax.utils.orthramp_windows import select_orthramp_windows
+from orthramp import select_orthramp_windows
 
 ROOT = Path(__file__).resolve().parents[2]
 EVIDENCE = ROOT / "mceg/evidence/orthramp"

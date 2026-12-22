@@ -46,7 +46,8 @@ def historical_root(tmp_path_factory):
                     original = source.removeprefix(SNAPSHOT_PREFIX)
                     target.write_bytes(subprocess.check_output(
                         ["git", "show", f"{INITIAL_REVIEW_REVISION}:{original}"], cwd=ROOT))
-                elif source.startswith("src/") or source in subject.selected_files:
+                elif (source.startswith("src/") or source == "pyproject.toml"
+                      or source in subject.selected_files):
                     target.write_bytes(subprocess.check_output(
                         ["git", "show", f"{revision}:{source}"], cwd=ROOT))
                 else:
@@ -186,6 +187,7 @@ def test_recorded_contradiction_does_not_hide_artifact_defects(tmp_path, digest,
     (SNAPSHOT_PREFIX + "src/exojax/signal/convolve.py", "selected_files"),
     (SNAPSHOT_PREFIX + "tests/model_contracts/test_core_models.py", "artifact_hashes"),
     ("mceg/requirements.txt", "artifact_hashes"),
+    ("pyproject.toml", "artifact_hashes"),
     ("mceg/evidence/initial_review/pytest.log", "artifact_hashes"),
 ])
 def test_historical_review_rejects_changed_bytes(tmp_path, historical_root, source, check):

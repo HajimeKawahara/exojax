@@ -8,7 +8,8 @@ and fitting. Compare the two extensions on those pixels without refitting.
 Fixed T(P), bulk composition, gravity and independent pixel errors make
 this a conditional model search. The scores do not give detection significance.
 
-Run ``python luh16_write_spectrum.py`` in examples/ to prepare the four
+Install the standalone package with ``python -m pip install orthramp==0.0.1``.
+In examples/, run ``python luh16_write_spectrum.py`` to prepare the four
 PreMODIT caches and H2-H2 and H2-He CIA files. Export CO2 isotope 1
 over 4262-4373 cm^-1 in HITRAN .par format from https://hitran.org/lbl/.
 Then run ``python luh16_orthramp.py /path/to/CO2.par``.
@@ -26,6 +27,7 @@ from tempfile import TemporaryDirectory
 import jax
 import jax.numpy as jnp
 import numpy as np
+from orthramp import orthramp
 from scipy.optimize import least_squares
 
 from exojax.database import MdbHitemp
@@ -35,7 +37,6 @@ from exojax.postproc.response import ipgauss_sampling
 from exojax.postproc.spin_rotation import convolve_rigid_rotation
 from exojax.rt import ArtEmisPure
 from exojax.utils.grids import velocity_grid, wavenumber_grid
-from exojax.utils.information import orthramp
 from exojax.utils.instfunc import resolution_to_gaussian_std
 
 HERE = Path(__file__).resolve().parent

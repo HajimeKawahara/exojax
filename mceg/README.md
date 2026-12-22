@@ -147,9 +147,12 @@ contracts needs no Planetlib checkout. Rebuilding requires the fixed checkout
 selected by the dedicated workflow.
 
 **OrthRAMP** (Orthogonal Residual Analysis for Model Proposals) has a standalone
-local contract. `exojax.utils.information.orthramp` scores candidate extensions
-using the residual and responses orthogonal to the fitted model's tangent space.
-The original name `normal_space_diagnostics` remains an alias.
+local contract. The current ExoJAX entry points forward calls to the
+[OrthRAMP package](https://github.com/HajimeKawahara/orthramp).
+The [example](../examples/luh16_orthramp.md#install-orthramp) explains how
+to install it. The original name `normal_space_diagnostics` remains an alias.
+The assessments below cover the historical ExoJAX revisions in the contract.
+Checking them requires no OrthRAMP installation.
 The [OrthRAMP run](evidence/orthramp/run.txt) and the
 [original run](evidence/normal_space/run.txt) share a claim and observing
 context. Each assessment retains its own implementation revision and evidence.
@@ -269,8 +272,9 @@ insufficient for this provider policy. A recorded contradiction is allowed only
 as the native `recorded_support` outcome; structural, binding, source or artifact
 failures still fail CI.
 
-For the six initial contracts, OrthRAMP and line mixing, checks restore `src/` and
-each Subject's selected files from its recorded Git revision. These
+For the six initial contracts, OrthRAMP and line mixing, checks restore the
+recorded `src/` files, `pyproject.toml` when referenced, and each Subject's
+selected files from its recorded Git revision. These
 include the OrthRAMP example, tests and plotting code. Retained execution
 artifacts and Git-restored sources remain subject to their recorded
 hashes. The two legacy `source_snapshot/` paths and the recorded optional

@@ -52,10 +52,12 @@ jobs:
       - name: Install project
         run: |
           python -m pip install --upgrade pip
-          # Install the package using PEP 517/518 (pyproject.toml)
-          pip install .
-          # Install test runner and any test-only deps if needed
-          pip install pytest
+          # Exercise the OrthRAMP extra on one interpreter and the base install on the others.
+          if [ "${{ matrix.python-version }}" = "3.12" ]; then
+            python -m pip install ".[orthramp]" pytest
+          else
+            python -m pip install . pytest
+          fi
 
       # Run pytest and always produce a JUnit XML report
       - name: Run pytest
