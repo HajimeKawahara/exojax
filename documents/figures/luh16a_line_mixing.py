@@ -1,5 +1,6 @@
 """Show both physical models before any GP residual correction."""
 
+from argparse import ArgumentParser
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -82,5 +83,13 @@ def plot(data):
 
 if __name__ == "__main__":
     root = Path(__file__).resolve().parents[2]
-    with np.load(root / "mceg/evidence/line_mixing/fit.npz") as data:
-        plot(data).savefig(Path(__file__).with_suffix(".png"), dpi=180)
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "fit", type=Path, nargs="?", default=root / "results/line_mixing/fit.npz"
+    )
+    parser.add_argument(
+        "--output", type=Path, default=Path(__file__).with_suffix(".png")
+    )
+    args = parser.parse_args()
+    with np.load(args.fit) as data:
+        plot(data).savefig(args.output, dpi=180)

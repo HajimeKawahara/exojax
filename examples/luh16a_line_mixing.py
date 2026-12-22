@@ -334,7 +334,11 @@ def main():
         help="Allow a methane cache from another ExoJAX version.",
     )
     parser.add_argument("--workers", type=int, default=1)
-    parser.add_argument("--output", type=Path, default=Path("luh16a_line_mixing.npz"))
+    parser.add_argument(
+        "--output",
+        type=Path,
+        help="Optionally save the fit arrays for plotting or rescoring (.npz).",
+    )
     args = parser.parse_args()
     jax.config.update("jax_enable_x64", True)
     grid, _, resolution = wavenumber_grid(4345.0, 4373.0, 8192, xsmode="premodit")
@@ -378,7 +382,9 @@ def main():
         difference = (prediction - result[prefix + "interpolated"]) / result["error"]
         print("Max interpolation error in pixel sigma", np.max(np.abs(difference)))
     score(result)
-    np.savez(args.output, **result)
+    if args.output is not None:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        np.savez(args.output, **result)
 
 
 if __name__ == "__main__":
