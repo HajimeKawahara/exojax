@@ -395,17 +395,18 @@ matrix with a zero diagonal.
     fig, (top, bottom) = plt.subplots(
         2, 1, figsize=(8, 5), sharex=True, height_ratios=(2, 1), layout="constrained"
     )
-    top.plot(grid, independent * 1e21, color="#205579", lw=2.3, label="Independent")
-    top.plot(grid, mixed * 1e21, color="#cf592a", lw=1.8, ls="--", label="Mixed")
+    wavelength_um = 1e4 / grid
+    top.plot(wavelength_um, independent * 1e21, color="#195990", lw=2.3, label="Without line mixing")
+    top.plot(wavelength_um, mixed * 1e21, color="#d04713", lw=1.8, ls="--", label="With line mixing")
     top.set_title(rf"CO  $2\leftarrow0$     R(40)–R(65)     1300 K     1 bar     $f={f:g}$", loc="left")
     top.set_ylabel(r"$\sigma$  ($10^{-21}$ cm$^2$/molecule)")
     top.legend(frameon=False)
     bottom.axhline(0, color="0.5", lw=0.8)
-    bottom.plot(grid, delta * 1e23, color="#157565", lw=1.7)
+    bottom.plot(wavelength_um, delta * 1e23, color="#157565", lw=1.7)
     bottom.set_ylabel(r"$\Delta\sigma$  ($10^{-23}$ cm$^2$/molecule)")
-    bottom.set_xlabel(r"Rest wavenumber (cm$^{-1}$)")
+    bottom.set_xlabel(r"Rest wavelength ($\mu$m)")
     bottom.ticklabel_format(useOffset=False)
-    bottom.set_xlim(grid[0], grid[-1])
+    bottom.set_xlim(wavelength_um[-1], wavelength_um[0])
     for ax in (top, bottom):
         ax.spines[["top", "right"]].set_visible(False)
     plt.show()
@@ -429,6 +430,13 @@ To apply this to another band or molecule, supply the corresponding
 line group, signed square roots of the strengths and a compatible
 coupling matrix. The solver infers the matrix size from the lines.
 
-The example ``examples/luh16a_line_mixing.py`` applies this procedure to
-Luhman 16A. It fits the surrounding spectrum and predicts the bandhead
-after radiative transfer, rotation, instrumental broadening and RV sampling.
+The example ``examples/luh16a_line_mixing.py`` fits two models to the same CRIRES pixels,
+following the power-law ExoMol case of `Yama et al. (2026) <https://arxiv.org/abs/2511.23018>`_.
+It fixes the temperature profile and fits the other parameters separately.
+The left column predicts the bandhead from surrounding pixels. The right
+column includes the bandhead in the fit. Both panels show the physical
+spectra before any correlated noise correction. The bottom row includes
+the effect of refitting the other parameters.
+
+.. image:: ../figures/luh16a_line_mixing.png
+   :alt: CO bandhead with and without line mixing in Luhman 16A.

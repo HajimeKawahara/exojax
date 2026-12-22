@@ -1,11 +1,14 @@
-"""Predict the CO bandhead of Luhman 16A with and without line mixing.
+"""Compare two CO bandhead models on Luhman 16A, CRIRES detector 1.
 
-Run ``python examples/luh16a_line_mixing.py DATABASE`` with ExoMol
-CO/12C-16O/Li2015 and H2O/1H2-16O/POKAZATEL, their H2 broadening files,
-and HITRAN H2-H2_2011.cia and H2-He_2011.cia in DATABASE. Use a fresh
-CO cache with optional quantum states. The fits are conditional on the
-temperature profile and on an illustrative exponential gap law. The
-separate all-pixel fit includes the bandhead and cannot test prediction.
+Adapt the power-law ExoMol CO case of Yama et al. (2026), Tables 1 and 2,
+https://arxiv.org/abs/2511.23018. Fix T(P) to the published median and
+optimize the posterior on this chip. The trial transfer scale f has no
+laboratory calibration. The separate whole-chip fits include the bandhead.
+
+Run python examples/luh16a_line_mixing.py DATABASE with ExoMol Li2015 CO
+(include optional quantum states), POKAZATEL water, Coxon-Hajig HF, their
+H2 widths and HITRAN H2-H2_2011.cia and H2-He_2011.cia in DATABASE. Supply
+the MM methane PreMODIT cache built by examples/luh16_write_spectrum.py.
 """
 
 from argparse import ArgumentParser
@@ -15,14 +18,16 @@ from pathlib import Path
 import jax
 import jax.numpy as jnp
 import numpy as np
-from scipy.optimize import least_squares
+from jax.scipy.linalg import solve_triangular
+from scipy.optimize import minimize
 
-from exojax.database import MdbExomol
+from exojax.database import MdbExomol, molinfo
 from exojax.database.cia.api import CdbCIA
 from exojax.database.core.broadening import doppler_sigma, gamma_exomol
 from exojax.database.core.line_strength import line_strength
-from exojax.opacity import OpaCIA, OpaPremodit
+from exojax.opacity import OpaCIA, OpaDirect, OpaPremodit
 from exojax.opacity.line_mixing import delta_xsvector, meg_coupling
+from exojax.postproc.limb_darkening import ld_kipping
 from exojax.postproc.response import ipgauss_sampling
 from exojax.postproc.spin_rotation import convolve_rigid_rotation
 from exojax.rt import ArtEmisPure
@@ -94,11 +99,6 @@ def correction(grid, mdb, idx, temperature, pressure, f, workers=1, order=32):
     return result
 
 
-def atmosphere(grid):
-    art = ArtEmisPure(pressure_top=1e-4, pressure_btm=1e2, nlayer=40, nu_grid=grid)
-    return art, 1293.0 * art.pressure**0.098
-
-
 def load_co(database, grid):
     return MdbExomol(
         str(database / "CO/12C-16O/Li2015"),
@@ -110,14 +110,14 @@ def load_co(database, grid):
     )
 
 
-def background(database, grid, art, temperature, co):
-    """Independent line cross sections and CIA optical depth at log g = 5."""
+def background(database, grid, art, temperature, co, methane):
+    """Line cross sections and CIA at unit abundances, unit mass and log g = 5."""
 
     def lines(mdb):
         opa = OpaPremodit(
             mdb,
             grid,
-            auto_trange=(500.0, 2100.0),
+            auto_trange=(450.0, 2200.0),
             diffmode=1,
             broadening_resolution={"mode": "manual", "value": 0.2},
         )
@@ -131,152 +131,253 @@ def background(database, grid, art, temperature, co):
         crit=1e-29,
         Ttyp=1800.0,
     )
-    cia = 0.0
-    for pair, vmr in (("H2-H2", 6 / 7), ("H2-He", 1 / 7)):
+    hf = MdbExomol(
+        str(database / "HF/1H-19F/Coxon-Hajig"),
+        grid,
+        gpu_transfer=False,
+        broadf_download=False,
+        elower_max=2e4,
+    )
+    # Require coverage of the sampled chip including Doppler and rotation margins.
+    nu, _, _ = observations()
+    if methane.nu_grid[0] > nu.min() - 0.5 or methane.nu_grid[-1] < nu.max() + 0.9:
+        raise ValueError("The methane cache needs to cover the padded detector.")
+    # Small negative Fourier sidelobes occur in the low-pressure methane cache.
+    ch4 = np.maximum(methane.xsmatrix(temperature, art.pressure), 0)
+    ch4 = np.stack([np.interp(grid, methane.nu_grid, row) for row in ch4])
+    xs = np.stack(
+        [
+            lines(co),
+            lines(water),
+            ch4,
+            OpaDirect(hf, grid).xsmatrix(temperature, art.pressure),
+        ]
+    )
+    masses = np.array(
+        [
+            co.molmass,
+            water.molmass,
+            methane.molmass,
+            hf.molmass,
+            molinfo.molmass_isotope("H2"),
+            molinfo.molmass_isotope("He", db_HIT=False),
+        ]
+    )
+    cia = []
+    for pair in ("H2-H2", "H2-He"):
         cdb = CdbCIA(str(database / f"{pair}_2011.cia"), grid)
         logac = OpaCIA(cdb, grid).logacia_matrix(temperature)
-        cia += art.opacity_profile_cia(logac, temperature, 6 / 7, vmr, 2.3, 1e5)
-    return lines(co), lines(water), cia
+        cia.append(art.opacity_profile_cia(logac, temperature, 1.0, 1.0, 1.0, 1e5))
+    return xs, np.stack(cia), masses
 
 
-def fit(grid, resolution, art, temperature, xs_co, xs_water, cia, table):
-    """Fit both models outside the guarded window and predict its flux."""
-    nu, flux, err, *_ = sample_emission_spectrum(noise=None)
+def observations():
+    """Chip 1 of the bundled Luhman 16A data with the cuts in luh16_write_spectrum."""
+    nu, flux, error, *_ = sample_emission_spectrum(noise=None)
+    wave = 1e8 / nu
+    keep = (wave > 22880) & ((wave < 22898) | (wave > 22900.5))
+    return nu[keep], flux[keep], error[keep]
+
+
+def gp_deviance(residual, wave, error, noise):
+    """Twice the negative log likelihood with the RBF covariance of Eqs. 11–13."""
+    variance, length = 10**noise
+    distance = (wave[:, None] - wave[None, :]) / length
+    cov = variance * jnp.exp(-0.5 * distance**2) + jnp.diag(error**2)
+    chol = jnp.linalg.cholesky(cov)
+    z = solve_triangular(chol, residual, lower=True)
+    return z @ z + 2 * jnp.log(jnp.diag(chol)).sum() + len(z) * jnp.log(2 * jnp.pi)
+
+
+def fit(grid, resolution, art, temperature, lines, cia, table, masses):
+    """Fit the two physical spectra on identical pixels, with independent GP fits."""
+    nu, flux, error = observations()
     train = (nu < 4357) | (nu > 4363)
     test = (nu >= 4358) & (nu <= 4362)
     velocity = velocity_grid(resolution, 45.0)
     beta = resolution_to_gaussian_std(1e5)
-    # Interpolate only the correction in f. There is no constant term so
-    # f = 0 returns the original PreMODIT calculation exactly.
+    # Interpolate only Delta sigma in f, including an exact zero intercept.
     powers = np.arange(1, len(SCALES) + 1)
     matrix = (SCALES[:, None] / SCALES[-1]) ** powers
     coeff = np.linalg.solve(matrix, table.reshape(len(SCALES), -1)).reshape(table.shape)
+    bulk = np.array([0.74, 0.25]) / masses[-2:]
+    bulk = bulk / bulk.sum()
 
     def spectrum(x, delta):
-        co, water, logg, rv, vsini, norm, slope = x
-        xs = 10**co * (xs_co + delta) + 10**water * xs_water
-        dtau = art.opacity_profile_xs(xs, 1.0, 2.3, 10**logg) + cia * 10 ** (5 - logg)
-        emitted = art.run(dtau, temperature)
-        rotated = convolve_rigid_rotation(emitted, velocity, vsini)
+        logg, rv, vsini, log_pc, q1, q2, norm = x[4:11]
+        vmr = 10 ** x[:4]
+        h2, he = (1 - vmr.sum()) * bulk
+        mmw = vmr @ masses[:4] + h2 * masses[4] + he * masses[5]
+        xs = jnp.einsum("i,ijk->jk", vmr, lines) + vmr[0] * delta
+        dtau = art.opacity_profile_xs(xs, 1.0, mmw, 10**logg)
+        dtau += (h2 * cia[0] + he * cia[1]) * h2 * 10 ** (5 - logg) / mmw
+        # Gaussian cloud optical depth per layer (Eq. 6).
+        height = (jnp.log10(art.pressure) - log_pc) / 0.3
+        cloud = 500 * jnp.exp(-0.5 * height**2) / (jnp.sqrt(2 * jnp.pi) * 0.3)
+        emitted = art.run(dtau + cloud[:, None], temperature)
+        rotated = convolve_rigid_rotation(emitted, velocity, vsini, *ld_kipping(q1, q2))
         sampled = ipgauss_sampling(nu, grid, rotated, beta, rv, velocity)
-        return sampled / jnp.mean(sampled[train]) * (norm + slope * (nu - 4360) / 12)
+        # Only the model enters the detector mean (Eq. 8).
+        return sampled / (norm * sampled.mean())
 
     def model(x):
         delta = jnp.einsum("i,ijk->jk", (x[-1] / SCALES[-1]) ** powers, coeff)
-        return spectrum(x[:-1], delta)
+        return spectrum(x, delta)
 
+    # Tables 1 and 2. Each row gives two starts, an optimizer scale and bounds.
+    # fmt: off
+    start, other, step, lower, upper = np.array([
+        [-3.20, -3.20, 0.02,  -6, -1],  # log10 VMRs of CO, H2O, CH4 and HF
+        [-3.47, -3.47, 0.02,  -6, -1],
+        [-5.17, -5.17, 0.15,  -6, -1],
+        [-7.27, -7.27, 0.20, -10, -5],
+        [ 4.93,  4.93, 0.03, 4.66, 5.20],  # log g
+        [28.13, 28.13, 0.10,   20, 30],    # RV
+        [16.21, 17.80, 0.30,   10, 20],    # v sin i
+        [ 1.66,  1.60, 0.02,   -2,  2],    # log Pc
+        [ 0.82,  0.60, 0.15, 1e-8,  1],    # q1, q2
+        [ 0.43,  0.60, 0.15,    0,  1],
+        [ 1.14,  1.10, 0.001,   1,  1.2],  # A1
+        [-3.96, -4.10, 0.04, -4.5,  2],    # log GP variance
+        [-1.27, -0.68, 0.07, -1.5,  0.5],  # log GP length in Angstrom
+        [ 0.00, 0.075, 0.03,    0, SCALES[-1]],  # f
+    ]).T
+    # fmt: on
+    bounds = np.column_stack(((lower - start) / step, (upper - start) / step))
     predict = jax.jit(model)
-    jac = jax.jit(jax.jacfwd(model))
-    lower = [-5, -5, 4, 24, 10, 0.7, -0.2, 0.0]
-    upper = [-2, -2, 6, 32, 22, 1.3, 0.2, SCALES[-1]]
+    result = dict(
+        nu=nu, wavelength_um=1e4 / nu, flux=flux, error=error, train=train, test=test
+    )
+    for prefix, mask in (("", train), ("all_", np.ones_like(train))):
 
-    def optimize(x0, mask, fixed=None):
-        n = len(x0)
+        def objective(z):
+            x = start + step * z
+            r = (flux - model(x))[mask]
+            prior = ((x[4] - 4.93) / 0.09) ** 2
+            return 0.5 * (gp_deviance(r, 1e8 / nu[mask], error[mask], x[11:13]) + prior)
 
-        def params(x):
-            return x if fixed is None else np.r_[x, fixed]
+        loss = jax.jit(jax.value_and_grad(objective))
 
-        result = least_squares(
-            lambda x: ((np.asarray(predict(params(x))) - flux) / err)[mask],
-            x0,
-            jac=lambda x: (np.asarray(jac(params(x)))[:, :n] / err[:, None])[mask],
-            bounds=(lower[:n], upper[:n]),
-            x_scale="jac",
-            ftol=1e-11,
-            xtol=1e-11,
+        def optimize(initial, fixed):
+            limits = bounds.copy()
+            if fixed:
+                limits[-1] = 0
+            opt = minimize(
+                loss,
+                (initial - start) / step,
+                jac=True,
+                bounds=limits,
+                method="L-BFGS-B",
+                options={"ftol": 1e-12, "maxls": 40},
+            )
+            if not opt.success:
+                raise RuntimeError(opt.message)
+            return opt
+
+        base_fit = min(
+            optimize(start, True), optimize(other, True), key=lambda r: r.fun
         )
-        if not result.success:
-            raise RuntimeError(result.message)
-        return params(result.x), result.active_mask[-1]
+        base = start + step * base_fit.x
+        warm = np.r_[base[:-1], SCALES[0]]
+        # The independent optimum is an admissible f = 0 solution.
+        best = min(
+            base_fit, optimize(warm, False), optimize(other, False), key=lambda r: r.fun
+        )
+        mixed = start + step * best.x
+        print(prefix + "independent", base)
+        print(prefix + "mixed", mixed)
+        result[prefix + "base"] = base
+        result[prefix + "mixed"] = mixed
+        result[prefix + "independent"] = np.asarray(predict(base))
+        result[prefix + "interpolated"] = np.asarray(predict(mixed))
+    return result, jax.jit(spectrum)
 
-    def compare(mask):
-        start = [-2.83, -3.06, 4.9, 28.1, 16.2, flux[mask].mean(), 0.0]
-        base, _ = optimize(start, mask, fixed=0.0)
-        mixed, bound = optimize(np.r_[base[:-1], SCALES[0]], mask)
-        if bound == -1:
-            # The nested models coincide here. Avoid scoring optimizer roundoff.
-            mixed = base.copy()
-        elif bound == 1:
-            mixed, _ = optimize(mixed[:-1], mask, fixed=SCALES[-1])
-        return base, mixed
 
-    base, mixed = compare(train)
-    # Profile the other parameters at the direct solves on the fit pixels.
-    profile = np.stack([optimize(base[:-1], train, fixed=f)[0] for f in SCALES])
-    all_base, all_mixed = compare(np.ones_like(train))
-    return dict(
-        nu=nu,
-        flux=flux,
-        error=err,
-        train=train,
-        test=test,
-        base=base,
-        mixed=mixed,
-        profile=profile,
-        trials=np.stack([predict(x) for x in profile]),
-        all_base=all_base,
-        all_mixed=all_mixed,
-        all_independent=np.asarray(predict(all_base)),
-        all_interpolated=np.asarray(predict(all_mixed)),
-        independent=np.asarray(predict(base)),
-        interpolated=np.asarray(predict(mixed)),
-    ), jax.jit(spectrum)
+def score(result):
+    """Score the physical spectra with the fitted noise models, keeping the log determinant."""
+    train, test = result["train"], result["test"]
+    for label, mask in (("train", train), ("test", test), ("all", np.ones_like(train))):
+        prefix = "all_" if label == "all" else ""
+        wave = 1e8 / result["nu"]
+        error = result["error"]
+        scores = []
+        for model, params in (("independent", "base"), ("prediction", "mixed")):
+            r = result["flux"] - result[prefix + model]
+            noise = result[prefix + params][11:13]
+
+            def dev(keep):
+                return float(gp_deviance(r[keep], wave[keep], error[keep], noise))
+
+            # p(test | train) = p(test, train) / p(train), excluding the guards.
+            value = dev(train | test) - dev(train) if label == "test" else dev(mask)
+            scores.append(value)
+            print(
+                label,
+                model,
+                "log L",
+                -0.5 * value,
+                "flux RMS",
+                np.sqrt(np.mean(r[mask] ** 2)),
+            )
+        print(label, mask.sum(), "twice the log likelihood gain", scores[0] - scores[1])
 
 
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("database", type=Path)
+    parser.add_argument(
+        "--methane", type=Path, default=Path(__file__).with_name("opaCH4.zarr")
+    )
+    parser.add_argument(
+        "--allow-version-mismatch",
+        action="store_true",
+        help="Allow a methane cache from another ExoJAX version.",
+    )
     parser.add_argument("--workers", type=int, default=1)
     parser.add_argument("--output", type=Path, default=Path("luh16a_line_mixing.npz"))
     args = parser.parse_args()
     jax.config.update("jax_enable_x64", True)
-    grid, _, resolution = wavenumber_grid(4342.0, 4376.0, 16384, xsmode="premodit")
-    art, temperature = atmosphere(grid)
+    grid, _, resolution = wavenumber_grid(4345.0, 4373.0, 8192, xsmode="premodit")
+    art = ArtEmisPure(pressure_top=1e-4, pressure_btm=1e2, nlayer=101, nu_grid=grid)
+    temperature = 1293.0 * art.pressure**0.109
     co = load_co(args.database, grid)
     idx = co_group(co)
-    xs_co, xs_water, cia = background(args.database, grid, art, temperature, co)
+    methane = OpaPremodit.from_saved_opa(
+        args.methane, strict=not args.allow_version_mismatch
+    )
+    lines, cia, masses = background(args.database, grid, art, temperature, co, methane)
+    del methane
 
     def direct(f):
+        print("Direct CO correction at f =", f)
         delta = correction(grid, co, idx, temperature, art.pressure, f, args.workers)
-        if np.min(xs_co + delta) < 0:
+        if np.min(lines[0] + delta) < 0:
             raise ValueError(
                 "Negative corrected CO opacity. Check the grid and coupling."
             )
         return delta
 
     table = np.stack([direct(f) for f in SCALES])
-    result, spectrum = fit(
-        grid, resolution, art, temperature, xs_co, xs_water, cia, table
+    print(
+        "log10 VMR (CO, water, methane, HF), log g, RV, vsini, log Pc, q1, q2, A1, log GP variance, log GP length, f"
     )
-    # Score the direct solutions. The endpoints are already available.
-    error = result["error"]
-    print("log10 VMR(CO), log10 VMR(H2O), log g, RV, vsini, norm, slope, f")
+    result, spectrum = fit(
+        grid, resolution, art, temperature, lines, cia, table, masses
+    )
+    # Score the direct solves, reusing the tabulated endpoints.
     for prefix in ("", "all_"):
         x = result[prefix + "mixed"]
         if x[-1] == 0:
-            delta = np.zeros_like(xs_co)
+            delta = np.zeros_like(lines[0])
         elif x[-1] == SCALES[-1]:
             delta = table[-1]
         else:
             delta = direct(x[-1])
-        prediction = np.asarray(spectrum(x[:-1], delta))
+        prediction = np.asarray(spectrum(x, delta))
         result[prefix + "prediction"] = prediction
-        print(prefix + "independent", result[prefix + "base"])
-        print(prefix + "mixed", x)
-        difference = (prediction - result[prefix + "interpolated"]) / error
+        difference = (prediction - result[prefix + "interpolated"]) / result["error"]
         print("Max interpolation error in pixel sigma", np.max(np.abs(difference)))
-    train = result["train"]
-    for params, trial in zip(result["profile"], result["trials"]):
-        residual = ((result["flux"] - trial) / error)[train]
-        print("Fixed f", params[-1], "fit chi-square", residual @ residual)
-    for label in ("train", "test", "all"):
-        mask = result[label] if label != "all" else np.ones_like(train)
-        prefix = "all_" if label == "all" else ""
-        chi2 = [
-            np.sum(((result["flux"] - result[prefix + key]) / error)[mask] ** 2)
-            for key in ("independent", "prediction")
-        ]
-        print(label, mask.sum(), "chi-square", *chi2, "reduction", chi2[0] - chi2[1])
+    score(result)
     np.savez(args.output, **result)
 
 
