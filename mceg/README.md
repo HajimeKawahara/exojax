@@ -4,7 +4,8 @@ These optional MCEG records describe ExoJAX's scientific choices, quantity
 conventions and the scope of their evidence. The [native inventory](models.yaml)
 surveys the packaged source tree, including data. Six initial contracts follow
 the main path from a local line opacity to an emission or transmission spectrum
-and its observation operator. The RCE contract adds the thermal equilibrium
+and its observation operator. Line mixing adds a correction for a coupled group.
+The RCE contract adds the thermal equilibrium
 conditions and implicit response. OrthRAMP ranks candidate additions to a
 retrieval model. Known uncovered families remain visible.
 
@@ -12,6 +13,7 @@ retrieval model. Known uncovered families remain visible.
 | --- | --- | --- |
 | [Planck](contracts/planck.yaml) | Ordinary-frequency and wavenumber Planck intensity and hemispheric flux | `piB` and `piBarr` return flux per inverse centimetre; use the kernel's actual effective constants. |
 | [LTE line opacity](contracts/lte_line_opacity.yaml) | LTE line-strength scaling, line widths, normalized profiles and a line contribution | Per-absorber cross sections differ from volume extinction. LPF, MODIT and PreMODIT have distinct numerical approximations and evidence scopes. |
+| [Line mixing](contracts/line_mixing.yaml) | Couple a small group of LTE lines | Add the signed difference to the full independent cross section before radiative transfer. |
 | [Atmospheric columns](contracts/atmospheric_columns.yaml) | Cross section times absorber column, pressure columns, CIA and hydrostatic conventions | Mass and volume mixing ratios have different denominators. The CIA pair convention introduces no extra factor of one half. |
 | [Thermal emission](contracts/thermal_emission.yaml) | Plane-parallel pure absorption, a supplied source and boundary conditions | When `ArtEmisPure` supplies `piBarr`, internal intensity is pi-scaled and angular flux integration uses a factor of two. |
 | [Transmission](contracts/transmission.yaml) | Spherical chords, blocked area and radius normalization | `ArtTransPure.run` returns `(R_transit / R_bottom)**2`; stellar normalization for transit depth is a separate step. |
@@ -29,16 +31,81 @@ does not certify that every scientific assumption has been discovered.
 The [initial coverage report](evidence/coverage.json) links 23 of 65 variants
 to six contracts. The RCE contract adds five links covering the host and device
 solvers, both implicit derivative implementations and the likelihood adapter.
-OrthRAMP adds one retrieval model with its own contract. In total, 29 of
-66 variants have a contract and 37 have none.
-All 66 model-boundary reviews remain pending. Contract coverage alone cannot
-establish scientific support.
+OrthRAMP and line mixing each add one model. In total,
+30 of 67 variants have a contract and 37 have none. Contract coverage alone
+cannot establish scientific support.
 
 The [RCE comparisons](evidence/rce_samples.json) cover ten synthetic
 float64 cases. The [admission tests](evidence/rce_admission.json) check how
 the likelihood adapter handles prior exclusions, numerical failures and
 invalid derivatives. Atmospheric choices and retrieval decisions belong
 in the application that supplies them.
+
+## Line mixing at the CO bandhead
+
+The [contract](contracts/line_mixing.yaml) imports the
+[Planetlib equations](https://github.com/HajimeKawahara/planetlib/blob/9a56596e96954953fddd508efda43809c63cc0af/catalog/spectroscopy/line_mixing.yaml)
+through an [import lock](imports/line_mixing.lock.json). The [template](templates/line_mixing.yaml)
+records the ExoJAX bindings, velocity quadrature and observational checks. The first case uses the 26 transitions R(40) through R(65) of the
+$^{12}\mathrm{C}^{16}\mathrm{O}$ first overtone ($v=0\to2$) and reserves the
+bandhead in Luhman 16A detector 1 for prediction.
+
+Keep the entire line list in PreMODIT. For each layer, add the change in
+cross section on the same fine grid before computing optical depth.
+
+$$
+\sigma_{\rm total}=\sigma_{\rm PreMODIT}
++\left(\sigma_{\rm group}^{\rm mix}-\sigma_{\rm group}^{\rm independent}\right).
+$$
+
+The CO example selects transitions by quantum numbers. A separate collision
+model builds the off-diagonal terms from lower-state energy gaps and detailed
+balance. Both profiles share the same diagonal widths and Doppler velocities.
+The resolvent identity gives the difference with one complex solve per
+velocity and wavenumber. Other bands can supply their own lines and couplings.
+
+The [example](../examples/luh16a_line_mixing.py) fixes the temperature
+profile at the ExoMol CO power-law medians of
+[Yama et al. (2026)](https://arxiv.org/html/2511.23018v2). Each model
+fits 711 surrounding pixels with a Gaussian process for correlated noise.
+On 169 reserved pixels at 2.29253–2.29463 μm, mixing reduces the relative
+flux RMS from 0.01591 to 0.01349. Twice the conditional log likelihood
+gain is 35.08. A separate fit to all 965 pixels gives an in-sample gain
+of 29.25 on the same scale. Both mixed fits reach the upper limit
+$f=0.10$. This exploratory comparison cannot determine a collision rate.
+
+The [run record](evidence/line_mixing/run.txt) and [figure](../documents/figures/luh16a_line_mixing.png)
+are the published outputs. The metadata checks verify both files, source
+hashes, the nine equations and their bindings. The provider test compares
+the catalog population transform with the JAX routine. The earlier
+[local equations and reviews](https://github.com/HajimeKawahara/exojax/blob/21c8734321cbafeb15e5cdff1ef2a38d07050f37/mceg/contracts/line_mixing.yaml)
+remain available at their original revision.
+
+```sh
+python -m mceg check mceg/contracts/line_mixing.yaml --decision exojax.lm.integration --root .
+python -m pytest -q --confcutdir=tests/mceg_metadata tests/mceg_metadata/test_records.py -k line_mixing
+```
+
+### Optional fit arrays
+
+The example prints the fitted parameters and scores without writing arrays.
+To rescore the spectra or redraw the figure, pass
+`--output results/line_mixing/fit.npz` when fitting. The ignored `results/`
+directory keeps the arrays local. To redraw the published figure without
+line databases, restore the original arrays from Git in a checkout with
+the PR history. The run record gives their SHA-256.
+
+```sh
+mkdir -p results/line_mixing
+git show 21c8734321cbafeb15e5cdff1ef2a38d07050f37:mceg/evidence/line_mixing/fit.npz > results/line_mixing/original.npz
+python documents/figures/luh16a_line_mixing.py results/line_mixing/original.npz --output results/line_mixing/redraw.png
+```
+
+For a local [MCEG trial](https://github.com/HajimeKawahara/mceg/blob/11c80c1c37a1b58cd3bba16d52a5a76a93556f78/docs/en/trials.md#limit-storage-for-large-local-files),
+`trial begin --max-object-bytes 0` records file references without copying
+the arrays. Keep the original files and pass `--work` to `trial verify`.
+A reference alone cannot restore the spectra. The published checks work
+without an array archive or trial store.
 
 ## Separable inspection
 
@@ -62,7 +129,7 @@ JAX. Provider comparisons live in `tests/model_contracts/`.
 The ordinary pytest target remains `tests/unittests`.
 Standard Sphinx and wheel builds do not generate or validate MCEG records.
 
-The [MCEG record-directory policy](https://github.com/HajimeKawahara/mceg/blob/10f9ef14563cec6c9497685170bde249cadb90bd/docs/en/initialization.md#record-directory-layout)
+The [MCEG record-directory policy](https://github.com/HajimeKawahara/mceg/blob/11c80c1c37a1b58cd3bba16d52a5a76a93556f78/docs/en/initialization.md#record-directory-layout)
 reserves `mceg/` for declarative records, documentation and evidence data. Python
 tests, tools and source snapshots belong outside it. The optional metadata suite
 uses MCEG's native layout check; a layout PASS alone does not prove dependency
@@ -70,7 +137,7 @@ separation.
 
 ## Definition and implementation ownership
 
-The six initial contracts and the RCE contract use shared equations from
+The six initial contracts, RCE and line mixing use shared equations from
 Planetlib's catalog `Equation.sympy` fields. Import locks fix both
 catalog-file bytes and native model digests.
 ExoJAX authors local choices, source mappings, Claims and Assessments in
@@ -107,18 +174,12 @@ and plotting code, then check the evidence files in the current checkout.
 python -m pytest -q --confcutdir=tests/mceg_metadata tests/mceg_metadata/test_records.py -k orthramp
 ```
 
-The current build uses Planetlib
-[`20c0a3936cc6c1ad790945b936c1ef3ad74af31e`](https://github.com/HajimeKawahara/planetlib/tree/20c0a3936cc6c1ad790945b936c1ef3ad74af31e),
-including the shared definitions proposed in
-[Planetlib PR #2](https://github.com/HajimeKawahara/planetlib/pull/2).
-The five new catalog families contain 29 equations. Locks select definitions;
-they do not import the library's assessments into ExoJAX.
-
-The additional RCE lock selects Planetlib
-[`f61d13fe5d0c5430eced645e27f2424221fdbf82`](https://github.com/HajimeKawahara/planetlib/tree/f61d13fe5d0c5430eced645e27f2424221fdbf82).
-CI rebuilds that family from its own checkout and retains the other six
-locks. ExoJAX connects either the temperature-gradient or entropy criterion
-to the fixed-mask equations.
+All eight locks rebuild from Planetlib
+[`9a56596e`](https://github.com/HajimeKawahara/planetlib/tree/9a56596e96954953fddd508efda43809c63cc0af).
+The original six locks and the RCE lock still select the same files and
+model digests. [Planetlib PR #6](https://github.com/HajimeKawahara/planetlib/pull/6)
+adds the line mixing model. Importing a model keeps its definition evidence
+and leaves the scientific assessments with each adopter.
 
 The original Planck selection at Planetlib commit
 `a83b3fb255c7a383c6a8ef502328266f4dd16bff` remains identifiable in its existing
@@ -135,16 +196,17 @@ manifests identify selected files rather than an exhaustive transitive lock.
 ## Native formats and checks
 
 The contracts use MCEG schema `0.6`; the inventory independently uses
-`inventory_version: '0.1'`. The optional requirements pin MCEG 0.2.1 at
-`10f9ef14563cec6c9497685170bde249cadb90bd`. Historical reviews keep their
-recorded revisions. The RCE checks read the source and evidence directly
-from this checkout.
+`inventory_version: '0.1'`. The optional requirements pin MCEG 0.2.3 at
+`11c80c1c37a1b58cd3bba16d52a5a76a93556f78`. Historical reviews keep their
+recorded revisions. The ten RCE samples were repeated with the new pin.
+The [prior execution](https://github.com/HajimeKawahara/exojax/blob/93595afd054eb2e0cdf3e3d28f53389953387cfd/mceg/evidence/rce_samples.json)
+used MCEG 0.2.1.
 
-The native specifications define [symbolic source precedence](https://github.com/HajimeKawahara/mceg/blob/10f9ef14563cec6c9497685170bde249cadb90bd/docs/en/symbolic.md),
-[model connections](https://github.com/HajimeKawahara/mceg/blob/10f9ef14563cec6c9497685170bde249cadb90bd/docs/en/mathematical_models.md),
-[bindings and review pins](https://github.com/HajimeKawahara/mceg/blob/10f9ef14563cec6c9497685170bde249cadb90bd/docs/en/equations.md),
-[coverage](https://github.com/HajimeKawahara/mceg/blob/10f9ef14563cec6c9497685170bde249cadb90bd/docs/en/coverage.md)
-and [assessment history](https://github.com/HajimeKawahara/mceg/blob/10f9ef14563cec6c9497685170bde249cadb90bd/docs/en/assessment_lifecycle.md).
+The native specifications define [symbolic source precedence](https://github.com/HajimeKawahara/mceg/blob/11c80c1c37a1b58cd3bba16d52a5a76a93556f78/docs/en/symbolic.md),
+[model connections](https://github.com/HajimeKawahara/mceg/blob/11c80c1c37a1b58cd3bba16d52a5a76a93556f78/docs/en/mathematical_models.md),
+[bindings and review pins](https://github.com/HajimeKawahara/mceg/blob/11c80c1c37a1b58cd3bba16d52a5a76a93556f78/docs/en/equations.md),
+[coverage](https://github.com/HajimeKawahara/mceg/blob/11c80c1c37a1b58cd3bba16d52a5a76a93556f78/docs/en/coverage.md)
+and [assessment history](https://github.com/HajimeKawahara/mceg/blob/11c80c1c37a1b58cd3bba16d52a5a76a93556f78/docs/en/assessment_lifecycle.md).
 MCEG supplies `load_contract`, `to_sympy`, native record serialization,
 `mathematical_model_digest`, `check_contract`, `Inventory` and `check_coverage`.
 Planetlib's existing build command supplies pinned external-definition selection.
@@ -207,7 +269,7 @@ insufficient for this provider policy. A recorded contradiction is allowed only
 as the native `recorded_support` outcome; structural, binding, source or artifact
 failures still fail CI.
 
-For the six initial contracts and OrthRAMP, checks restore `src/` and
+For the six initial contracts, OrthRAMP and line mixing, checks restore `src/` and
 each Subject's selected files from its recorded Git revision. These
 include the OrthRAMP example, tests and plotting code. Retained execution
 artifacts and Git-restored sources remain subject to their recorded

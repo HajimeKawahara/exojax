@@ -85,8 +85,8 @@ contexts:
       coordinates by 1 erg s^-1 cm^-2; its neutral-gradient coordinate is dimensionless.
     selected_tests: tests/model_contracts/test_rce.py
     import_lock: mceg/imports/radiative_convective_equilibrium.lock.json
-    planetlib_revision: f61d13fe5d0c5430eced645e27f2424221fdbf82
-    mceg_revision: 10f9ef14563cec6c9497685170bde249cadb90bd
+    planetlib_revision: 9a56596e96954953fddd508efda43809c63cc0af
+    mceg_revision: 11c80c1c37a1b58cd3bba16d52a5a76a93556f78
 - id: exojax.radiative_convective_equilibrium.cpu_samples.cpu
   scope: 'Ten named synthetic CPU float64 cases in test_rce.py: asymmetric masks, balance and complementarity
     signs, two entropy normalizations, host/device JVP/VJP and branch-switch admission. These finite cases do
@@ -96,8 +96,8 @@ contexts:
     precision: float64
     receipt: mceg/evidence/rce_samples.json
     selected_passed_cases: 10
-    planetlib_revision: f61d13fe5d0c5430eced645e27f2424221fdbf82
-    mceg_revision: 10f9ef14563cec6c9497685170bde249cadb90bd
+    planetlib_revision: 9a56596e96954953fddd508efda43809c63cc0af
+    mceg_revision: 11c80c1c37a1b58cd3bba16d52a5a76a93556f78
 - id: exojax.rce.admission.cpu
   scope: Synthetic device columns, scalar density callbacks and explicit failure cases under JIT and differentiation.
   settings:
@@ -148,7 +148,7 @@ evidence:
   context: exojax.radiative_convective_equilibrium.cpu_samples.cpu
   artifacts:
   - source: mceg/evidence/rce_samples.json
-    sha256: c5443c9f78cd30c423461cc4cfa1cbd263d9d2cecea02235b13d138d9bbd7cec
+    sha256: ad782c2f088ca62801f7d5bf60d13b11b601eac933b9044b07fab0d91badbbe4
   - source: src/exojax/atm/rce.py
     sha256: 97a1781bff330f999889da6ba4968f583460f71f261aa486168dfdac5f8765c2
   - source: src/exojax/atm/rce_device.py
@@ -164,7 +164,7 @@ evidence:
   - source: tests/conftest.py
     sha256: e282c84343d4b267ae46874b1c950bfa61c9257a60fbf7336e51a0bc5babbab5
   - source: mceg/requirements.txt
-    sha256: d11c572610a5c419e83f678a68c068e19732ca59cec370f64d2521b96d22dddc
+    sha256: 7151dea1eccfe18fbe62e19d5efb99a5e3db34697c48683f4c038cfc3802ed9a
   - source: mceg/imports/radiative_convective_equilibrium.lock.json
     sha256: f71716b16f2124046c60b54fb59f76a7c392dbfab992a52461bef9810f193c73
 - id: exojax.rce.admission.run

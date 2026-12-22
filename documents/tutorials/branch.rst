@@ -6,6 +6,8 @@ start from ploting the cross section of CO in 1900-2300 cm-1.
 
 .. code:: ipython3
 
+    from jax import config
+    config.update("jax_enable_x64", True)
     from exojax.database.exomol.api import MdbExomol
     from exojax.utils.grids import wavenumber_grid
     nus,wave,resolution = wavenumber_grid(1900.0,2300.0,150000,xsmode="lpf")
@@ -32,7 +34,8 @@ crit option). The number of the lines is only 565.
 
 .. code:: ipython3
 
-    mdb = MdbExomol("/home/kawahara/CO/12C-16O/Li2015",nurange=nus, crit=1.e-25, gpu_transfer=True)
+    co_path = ".database/CO/12C-16O/Li2015"
+    mdb = MdbExomol(co_path, nus, crit=1.e-25, optional_quantum_states=True)
     print(len(mdb.nu_lines))
 
 
@@ -76,9 +79,9 @@ calculator. We assume T=1300K and P=1bar.
 
 .. code:: ipython3
 
-    from exojax.database.core.line_strength import line_strength, doppler_sigma
+    from exojax.database.core.line_strength import line_strength
     from exojax.opacity.initspec import init_lpf
-    from exojax.database.core.broadening  import gamma_exomol, gamma_natural
+    from exojax.database.core.broadening import doppler_sigma, gamma_exomol, gamma_natural
     from exojax.database import molinfo 
     from exojax.opacity.lpf.lpf import xsvector
     from exojax.utils.constants import Tref_original
@@ -219,7 +222,8 @@ micron!
 .. code:: ipython3
 
     nus,wave,resolution = wavenumber_grid(22900.0,23900.0,100000,unit="AA",xsmode="lpf")
-    mdb = MdbExomol("/home/kawahara/CO/12C-16O/Li2015",nurange=nus, crit=1.e-30,gpu_transfer=True)
+    mdb = MdbExomol(co_path, nus, crit=1.e-30, optional_quantum_states=True,
+                    inherit_dataframe=True)
     print(len(mdb.nu_lines))
 
 
@@ -340,3 +344,99 @@ the R branch.
 .. image:: branch_files/branch_21_0.png
 
 
+Collisional line mixing at the CO bandhead
+------------------------------------------
+
+The R branch turns around at R(51). In Li2015, R(50) and R(51) lie only
+0.010711 inverse centimetres apart. Adding independent Voigt profiles
+already accounts for their overlap. A collision can also transfer optical
+coherence between transitions. This redistributes absorption across the
+group, even when the individual pressure widths stay fixed.
+
+Select lines by their quantum numbers because two different lower J values
+can occur close together in wavenumber. Load the optional states when
+building the ExoMol cache so both vibrational labels are available.
+
+.. code:: ipython3
+
+    from exojax.opacity.line_mixing import delta_xsvector, meg_coupling
+
+    df = mdb.df[mdb.df_load_mask]
+    keep = ((df.v_l == 0) & (df.v_u == 2) & (df.jupper == df.jlower + 1)
+            & (df.jlower >= 40) & (df.jlower <= 65))
+    ix = np.flatnonzero(keep.values)
+    J = mdb.jlower[ix]
+    np.testing.assert_array_equal(np.sort(J), np.arange(40, 66))
+
+    nu0 = mdb.nu_lines[ix]
+    strength = Sij[ix]
+    width = gamma_exomol(Pfix, Tfix, mdb.n_Texp[ix], mdb.alpha_ref[ix])
+    doppler = doppler_sigma(nu0, Tfix, mdb.molmass)
+
+Use the exponential gap limit of the modified exponential gap (MEG)
+law. The lower statistical weight is 2J + 1 for this isotopologue.
+The rate scale below is an illustrative fraction of the H2 width per
+bar. It has no laboratory calibration for this band. The function sets
+the reverse rates by detailed balance and returns a symmetric coupling
+matrix with a zero diagonal.
+
+.. code:: ipython3
+
+    f = 0.05
+    a1 = f * 0.0688 * (296.0 / Tfix)**0.65
+    C = meg_coupling(Tfix, Pfix, mdb.elower[ix], 2 * J + 1, a1)
+    grid = np.linspace(4359.45, 4360.35, 1200)
+    independent = xsvector(init_lpf(nu0, grid), doppler, width, strength)
+    delta = delta_xsvector(grid, nu0, np.sqrt(strength), doppler, width, C)
+    mixed = independent + delta
+
+.. code:: ipython3
+
+    fig, (top, bottom) = plt.subplots(
+        2, 1, figsize=(8, 5), sharex=True, height_ratios=(2, 1), layout="constrained"
+    )
+    wavelength_um = 1e4 / grid
+    top.plot(wavelength_um, independent * 1e21, color="#195990", lw=2.3, label="Without line mixing")
+    top.plot(wavelength_um, mixed * 1e21, color="#d04713", lw=1.8, ls="--", label="With line mixing")
+    top.set_title(rf"CO  $2\leftarrow0$     R(40)–R(65)     1300 K     1 bar     $f={f:g}$", loc="left")
+    top.set_ylabel(r"$\sigma$  ($10^{-21}$ cm$^2$/molecule)")
+    top.legend(frameon=False)
+    bottom.axhline(0, color="0.5", lw=0.8)
+    bottom.plot(wavelength_um, delta * 1e23, color="#157565", lw=1.7)
+    bottom.set_ylabel(r"$\Delta\sigma$  ($10^{-23}$ cm$^2$/molecule)")
+    bottom.set_xlabel(r"Rest wavelength ($\mu$m)")
+    bottom.ticklabel_format(useOffset=False)
+    bottom.set_xlim(wavelength_um[-1], wavelength_um[0])
+    for ax in (top, bottom):
+        ax.spines[["top", "right"]].set_visible(False)
+    plt.show()
+
+.. image:: ../figures/co_line_mixing.png
+   :alt: Mixed and independent CO profiles and their signed difference at 1300 K and 1 bar.
+
+Try setting f to zero. The correction vanishes point by point. The signed
+difference can be negative, so add it to the cross section before converting
+to optical depth. For PreMODIT, keep the full list, evaluate the correction
+on the same grid in every layer and add it once. Use the same isotope, line
+strengths, widths and mass in both calculations.
+
+.. math::
+
+   \sigma_{\rm total} = \sigma_{\rm PreMODIT}
+   + \left(\sigma_{\rm group}^{\rm mix}
+   - \sigma_{\rm group}^{\rm independent}\right).
+
+To apply this to another band or molecule, supply the corresponding
+line group, signed square roots of the strengths and a compatible
+coupling matrix. The solver infers the matrix size from the lines.
+
+The example ``examples/luh16a_line_mixing.py`` fits two models to the same CRIRES pixels,
+following the power-law ExoMol case of `Yama et al. (2026) <https://arxiv.org/abs/2511.23018>`_.
+It fixes the temperature profile and fits the other parameters separately.
+The left column predicts the bandhead from surrounding pixels. The right
+column includes the bandhead in the fit. Both panels show the physical
+spectra before any correlated noise correction. The bottom row includes
+the effect of refitting the other parameters.
+
+.. image:: ../figures/luh16a_line_mixing.png
+   :alt: CO bandhead with and without line mixing in Luhman 16A.

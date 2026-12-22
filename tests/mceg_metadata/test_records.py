@@ -17,7 +17,8 @@ from mceg.validator import read_document
 ROOT = Path(__file__).resolve().parents[2]
 CONTRACTS = ROOT / "mceg/contracts"
 FAMILIES = ("planck", "lte_line_opacity", "atmospheric_columns", "thermal_emission",
-            "transmission", "spectral_observation", "radiative_convective_equilibrium")
+            "transmission", "spectral_observation", "radiative_convective_equilibrium",
+            "line_mixing")
 SNAPSHOT_PREFIX = "mceg/evidence/initial_review/source_snapshot/"
 INITIAL_REVIEW_REVISION = "b3e1dc822b4be28f9189910305ae4bb91c666349"
 
@@ -139,6 +140,17 @@ def test_orthramp_comparison_at_recorded_revision(assessment_id, historical_root
     root = historical_root(contract, assessment.subject)
     report = check_contract(path, {}, assessment_id, root=root)
     assert_native_review_checks(report, assessment)
+
+
+def test_line_mixing_has_local_reviews_and_published_outputs():
+    path = CONTRACTS / "line_mixing.yaml"
+    contract = load_contract(path)
+    assert {a.claim for a in contract.assessments} == {c.id for c in contract.claims}
+    observation = next(e for e in contract.evidence if e.id == "exojax.lm.observation")
+    assert {item.source for item in observation.artifacts} == {
+        "mceg/evidence/line_mixing/run.txt",
+        "documents/figures/luh16a_line_mixing.png",
+    }
 
 
 @pytest.mark.parametrize("digest", ["0" * 64, None], ids=["changed_artifact", "removed_artifacts"])
