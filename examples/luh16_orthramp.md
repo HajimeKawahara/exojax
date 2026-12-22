@@ -12,9 +12,9 @@ addition at a time. Positive Δχ² means improvement.
 
 ## Install OrthRAMP
 
-[OrthRAMP](https://github.com/HajimeKawahara/orthramp) is a separate package.
-For the HF search and the model-based window selection, install the tested
-revision from the root of this checkout.
+The HF search and model-based window selection use
+[OrthRAMP 0.0.1](https://github.com/HajimeKawahara/orthramp/releases/tag/v0.0.1).
+From the root of this checkout, install the release wheel with
 
 ```sh
 python -m pip install -r examples/requirements-orthramp.txt

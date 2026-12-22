@@ -140,7 +140,7 @@ def _require_orthramp():
             return package
     raise ModuleNotFoundError(
         "OrthRAMP is now a separate package. Install it with "
-        "python -m pip install git+https://github.com/HajimeKawahara/orthramp.git",
+        "python -m pip install git+https://github.com/HajimeKawahara/orthramp.git@v0.0.1",
         name="orthramp",
     )
 

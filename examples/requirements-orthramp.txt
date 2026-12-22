@@ -1,2 +1,2 @@
-# Optional dependency for the Luhman 16B proposal and window selection examples.
-orthramp @ git+https://github.com/HajimeKawahara/orthramp.git@a235cc8a3ca218d24a8be9a3053dfd9442d84033
+# OrthRAMP v0.0.1 for the Luhman 16B example and window selection.
+orthramp @ https://github.com/HajimeKawahara/orthramp/releases/download/v0.0.1/orthramp-0.0.1-py3-none-any.whl#sha256=9b6290ccecb74d5778e93991b6b65d2490e6cabc08084055368dd75df2d14208
