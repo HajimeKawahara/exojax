@@ -134,12 +134,15 @@ def _require_orthramp():
     except ModuleNotFoundError as exc:
         if exc.name != "orthramp":
             raise
-        raise ModuleNotFoundError(
-            "OrthRAMP is now a separate package. Install it with "
-            "python -m pip install git+https://github.com/HajimeKawahara/orthramp.git",
-            name="orthramp",
-        ) from exc
-    return package
+    else:
+        # An uninstalled sibling checkout can appear as an empty namespace.
+        if hasattr(package, "orthramp"):
+            return package
+    raise ModuleNotFoundError(
+        "OrthRAMP is now a separate package. Install it with "
+        "python -m pip install git+https://github.com/HajimeKawahara/orthramp.git",
+        name="orthramp",
+    )
 
 
 def orthramp(residual, jacobian, responses, noise_std, *, nonnegative: bool = False):

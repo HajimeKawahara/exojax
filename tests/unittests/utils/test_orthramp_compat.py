@@ -1,6 +1,7 @@
 """Check the ExoJAX entry points with and without the standalone package."""
 
 import sys
+from types import ModuleType
 
 import jax
 import numpy as np
@@ -17,8 +18,11 @@ from exojax.utils.information import (
 from exojax.utils.orthramp_windows import select_orthramp_windows
 
 
-def test_only_orthramp_calls_require_the_optional_package(monkeypatch):
-    monkeypatch.setitem(sys.modules, "orthramp", None)
+@pytest.mark.parametrize(
+    "module", [None, ModuleType("orthramp")], ids=["missing", "namespace"]
+)
+def test_only_orthramp_calls_require_the_optional_package(monkeypatch, module):
+    monkeypatch.setitem(sys.modules, "orthramp", module)
     forecast = linear_gaussian_diagnostics([[1.0]], [1.0], [1.0])
     assert_allclose(forecast["posterior_cov"], [[0.5]])
     assert normal_space_diagnostics is orthramp

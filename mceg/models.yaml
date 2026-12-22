@@ -333,7 +333,7 @@ files:
     note: API and model-boundary inspection identifies spectral.constants. Detailed scientific review remains pending;
       this hash is not validation.
   src/exojax/utils/information.py:
-    sha256: b3c7018cfdcd5c8e5abcdbcd2b3c840693dc09216141998f6ab47d0d205b4ba3
+    sha256: 9a18c20a0ecbb7f8d687d8716ff3e12cfa87802cf8b28443570f5079a61b8543
     role: model
     note: Compatibility functions delegate scoring, scenario comparison and Gaussian constraints to the optional
       orthramp package. The historical review covers the recorded ExoJAX implementation and excludes the separate
