@@ -91,9 +91,8 @@ def npadd3D_direct1D(a,
         lineshape density a(nx,ny,nz)
 
     Note:
-        sumx or sumz gives a sum of contribution at point 1 and point 2. 
-        For the zeroth coeeficient, it should be 1.0
-        while it should be 0.0 for the first coefficient.
+        For PreMODIT, sumz is 1 for energy weights and 0 for their
+        derivatives. The frequency weights still sum to 1.
 
     """
 
@@ -153,9 +152,8 @@ def npadd3D_multi_index(a,
         lineshape density a(nx,ny,nz)
 
     Note:
-        sumx or sumz gives a sum of contribution at point 1 and point 2. 
-        For the zeroth coeeficient, it should be 1.0
-        while it should be 0.0 for the first coefficient.
+        For PreMODIT, sumz is 1 for energy weights and 0 for their
+        derivatives. The frequency weights still sum to 1.
 
 
     """
@@ -165,25 +163,25 @@ def npadd3D_multi_index(a,
     # index position
     direct_iy = uidx
     direct_cy = np.prod(conjugate_multi_cont_lines, axis=1)
-    a = npadd3D_direct1D(a, w, cx, ix, direct_cy, direct_iy, cz, iz)
+    a = npadd3D_direct1D(a, w, cx, ix, direct_cy, direct_iy, cz, iz, sumz=sumz)
 
     print_progress(1, 4, "Making LSD:")
     # index position + (1, 0)
     direct_iy = neighbor_uidx[uidx, 0]
     direct_cy = multi_cont_lines[:, 0] * conjugate_multi_cont_lines[:, 1]
-    a = npadd3D_direct1D(a, w, cx, ix, direct_cy, direct_iy, cz, iz)
+    a = npadd3D_direct1D(a, w, cx, ix, direct_cy, direct_iy, cz, iz, sumz=sumz)
 
     print_progress(2, 4, "Making LSD:")
     # index position + (0, 1)
     direct_iy = neighbor_uidx[uidx, 1]
     direct_cy = conjugate_multi_cont_lines[:, 0] * multi_cont_lines[:, 1]
-    a = npadd3D_direct1D(a, w, cx, ix, direct_cy, direct_iy, cz, iz)
+    a = npadd3D_direct1D(a, w, cx, ix, direct_cy, direct_iy, cz, iz, sumz=sumz)
 
     print_progress(3, 4, "Making LSD:")
     # index position + (1, 1)
     direct_iy = neighbor_uidx[uidx, 2]
     direct_cy = np.prod(multi_cont_lines, axis=1)
-    a = npadd3D_direct1D(a, w, cx, ix, direct_cy, direct_iy, cz, iz)
+    a = npadd3D_direct1D(a, w, cx, ix, direct_cy, direct_iy, cz, iz, sumz=sumz)
     
     print_progress(4, 4, "Making LSD:")
     

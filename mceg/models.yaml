@@ -234,7 +234,7 @@ files:
     note: API and model-boundary inspection identifies opacity.premodit.order0, opacity.premodit.order1, opacity.premodit.order2.
       Detailed scientific review remains pending; this hash is not validation.
   src/exojax/opacity/premodit/premodit.py:
-    sha256: 10c251df4c2725eaf7b9789d174cb073111f04688d36f9981cecd3184b93a516
+    sha256: 91b95af5a2e1a665983644f4caab23e863f695b04a73a29d5ef8018a78397b65
     role: model
     note: API and model-boundary inspection identifies opacity.premodit.order0, opacity.premodit.order1, opacity.premodit.order2.
       Detailed scientific review remains pending; this hash is not validation.
