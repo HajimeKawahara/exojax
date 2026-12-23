@@ -8,11 +8,13 @@ optimized parameter grids and efficient memory management.
 from copy import copy
 import logging
 from typing import Optional, Union, Literal, Dict, Any, Tuple, List
+from jax import config
 import jax.numpy as jnp
 import numpy as np
 from exojax.opacity.base import OpaCalc
 from exojax.opacity.premodit.stitching import xsmatrix_stitch, xsvector_stitch
 from exojax.opacity import initspec
+from exojax.opacity.premodit.lbd import _LineMap
 from exojax.opacity.premodit.lbderror import optimal_params
 from exojax.opacity.premodit.info import PreMODITInfo
 from exojax.utils.checkarray import is_outside_range
@@ -79,6 +81,7 @@ class OpaPremodit(OpaCalc):
         *,
         delete_mdb_after_init: bool = True,
         profile_kernel: Optional[Literal["analytic", "real_space"]] = None,
+        retain_line_map: bool = False,
     ) -> None:
         """Initialize OpaPremodit opacity calculator.
 
@@ -110,6 +113,9 @@ class OpaPremodit(OpaCalc):
             delete_mdb_after_init: Drop the local reference to the provided mdb
                 inside ``__init__`` to encourage early GC. External references are
                 unaffected. Defaults to True (same as prior behavior).
+            retain_line_map: Keep the per-line deposits in host memory for
+                ``lbd_log_strength_vjp``. Requires FP64 and nstitch=1.
+                Saved opacities do not include this map.
             profile_kernel: Closed-mode Voigt kernel: ``"analytic"`` uses the
                 existing Fourier expression; ``"real_space"`` FFTs the sampled
                 LPF Voigt. None preserves the existing defaults: analytic for
@@ -198,6 +204,13 @@ class OpaPremodit(OpaCalc):
             self.single_broadening,
             self.single_broadening_parameters,
         ) = _select_broadening_mode(broadening_resolution, dit_grid_resolution)
+        self._retain_line_map = retain_line_map
+        self._line_map = None
+        if retain_line_map:
+            if not config.jax_enable_x64:
+                raise ValueError("retain_line_map requires JAX 64-bit mode.")
+            if _nstitch != 1:
+                raise ValueError("retain_line_map requires nstitch=1.")
 
         if auto_trange is not None:
             self.auto_setting(auto_trange[0], auto_trange[1])
@@ -319,6 +332,7 @@ class OpaPremodit(OpaCalc):
         nu_grid = np.asarray(arrays["nu_grid"])
         OpaCalc.__init__(self, nu_grid)
         self.aux = dict(meta.get("aux", {}))
+        self._line_map = None
 
         state = meta.get("opa_state", {})
         self.method = state.get("method", "premodit")
@@ -335,7 +349,8 @@ class OpaPremodit(OpaCalc):
         self.single_broadening = bool(state["single_broadening"])
         sb_params = state.get("single_broadening_parameters")
         self.single_broadening_parameters = (
-            tuple(float(p) for p in sb_params) if sb_params is not None else None
+            tuple(None if p is None else float(p) for p in sb_params)
+            if sb_params is not None else None
         )
         self.dE = float(state["dE"])
         self.Tref = float(state["Tref"])
@@ -601,6 +616,7 @@ class OpaPremodit(OpaCalc):
         # comment-1: gamma_ref at Tref_broadening (is not necessary for Tref_original)
         # comment-2: line strength at Tref (is not necessary for Tref_original), should be np.float64
 
+        tracking = {"_line_map": {}} if self._retain_line_map else {}
         (
             self.lbd_coeff,
             multi_index_uniqgrid,
@@ -627,7 +643,10 @@ class OpaPremodit(OpaCalc):
             single_broadening=self.single_broadening,
             single_broadening_parameters=self.single_broadening_parameters,
             warning=self.warning,
+            **tracking,
         )
+        if self._retain_line_map:
+            self._line_map = _LineMap(**tracking["_line_map"])
         del self.nu_lines
         del self.elower
         del self.line_strength_Tref
@@ -790,13 +809,19 @@ class OpaPremodit(OpaCalc):
         return xsv
 
     def xsmatrix(
-        self, Tarr: Union[np.ndarray, jnp.ndarray], Parr: Union[np.ndarray, jnp.ndarray]
+        self,
+        Tarr: Union[np.ndarray, jnp.ndarray],
+        Parr: Union[np.ndarray, jnp.ndarray],
+        *,
+        lbd_coeff: Optional[Union[np.ndarray, jnp.ndarray]] = None,
     ) -> jnp.ndarray:
         """Compute cross section matrix for temperature and pressure arrays.
 
         Args:
             Tarr: Temperature array in K
             Parr: Pressure array in bar
+            lbd_coeff: Optional explicit coefficients for JAX differentiation
+                with nstitch=1. Defaults to the stored coefficients.
 
         Returns:
             Cross section matrix with shape (Nlayer, N_wavenumber) in cm²
@@ -813,6 +838,12 @@ class OpaPremodit(OpaCalc):
             R,
             pmarray,
         ) = self._get_info_tuple()
+
+        if lbd_coeff is not None:
+            if self.nstitch != 1:
+                raise ValueError("Explicit lbd_coeff requires nstitch=1.")
+            if lbd_coeff.shape != self.lbd_coeff.shape:
+                raise ValueError("lbd_coeff must match the stored coefficient shape.")
 
         qtarr = jnp.asarray(self.pf_provider.qr_vector(Tarr, self.Tref))
 
@@ -837,7 +868,7 @@ class OpaPremodit(OpaCalc):
                 self.Tref,
                 R,
                 pmarray,
-                self.lbd_coeff,
+                self.lbd_coeff if lbd_coeff is None else lbd_coeff,
                 self.nu_grid,
                 ngamma_ref_grid,
                 n_Texp_grid,
@@ -852,6 +883,27 @@ class OpaPremodit(OpaCalc):
         else:
             raise ValueError("nstitch should be integer and larger than 1.")
         return xsm
+
+    def lbd_log_strength_vjp(self, coeff_bar) -> np.ndarray:
+        """Return the derivative of a scalar with respect to each log line strength.
+
+        Build with ``retain_line_map=True``. Supply the float64 cotangent of the
+        stored LBD coefficients evaluated at this calculator's original state.
+        For example, given a scalar function ``score`` of the cross sections::
+
+            def objective(c):
+                return score(opa.xsmatrix(T, P, lbd_coeff=c))
+
+            bar = jax.grad(objective)(jnp.asarray(opa.lbd_coeff))
+            slopes = opa.lbd_log_strength_vjp(bar)
+
+        The host NumPy result follows the input line list, with zeros outside
+        the grid. Each perturbation multiplies one reference strength by exp(u)
+        at fixed line data and grid. Call this method outside JAX transforms.
+        """
+        if self._line_map is None:
+            raise ValueError("Rebuild from the line list with retain_line_map=True.")
+        return self._line_map.pullback(self.lbd_coeff, coeff_bar)
 
     def plot_broadening_parameters(self, figname="broadpar_grid.png", crit=300000):
         """plot broadening parameters and grids

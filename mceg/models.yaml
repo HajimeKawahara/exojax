@@ -229,12 +229,12 @@ files:
       fixed-grid indices and weights during construction; temperature and coefficient inputs remain dynamic.
       Detailed scientific review remains pending; this hash is not validation.
   src/exojax/opacity/premodit/api.py:
-    sha256: 1086b1e6478b9d4f0de91a41c0ea7cfb04d30bb88d4d9228b2f36c671984733a
+    sha256: 4736e111c30b4c6edbd70b5f77f26af05e91b8b09fe4460a46f6a1c0874d70b4
     role: model
     note: API and model-boundary inspection identifies opacity.premodit.order0, opacity.premodit.order1, opacity.premodit.order2.
       Detailed scientific review remains pending; this hash is not validation.
   src/exojax/opacity/premodit/premodit.py:
-    sha256: 91b95af5a2e1a665983644f4caab23e863f695b04a73a29d5ef8018a78397b65
+    sha256: 05325cae9334595a44d41d7c5b7a5b15059c6c94a766df78923875bc26eb62a6
     role: model
     note: API and model-boundary inspection identifies opacity.premodit.order0, opacity.premodit.order1, opacity.premodit.order2.
       Detailed scientific review remains pending; this hash is not validation.
