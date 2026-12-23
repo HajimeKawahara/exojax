@@ -1381,6 +1381,8 @@ def generate_lbd(
 
     lbd_coeff = []
     for idiff in range(diffmode + 1):
+        # The energy weights sum to one, so their derivatives sum to zero.
+        sumz = 1.0 if idiff == 0 else 0.0
         lbd_diff = np.zeros(
             (Ng_nu_plus_one, Ng_broadpar, Ng_elower_plus_one), dtype=np.float64
         )
@@ -1395,6 +1397,7 @@ def generate_lbd(
                 0,
                 coeff_elower[idiff],
                 index_elower,
+                sumz=sumz,
             )
         else:
             lbd_diff = npadd3D_multi_index(
@@ -1407,7 +1410,7 @@ def generate_lbd(
                 uidx_bp,
                 multi_cont_lines,
                 neighbor_uidx,
-                sumz=1.0,
+                sumz=sumz,
             )
         if idiff == 0:
             lbd_diff = convert_to_jnplog(lbd_diff)
