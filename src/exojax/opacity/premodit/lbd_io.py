@@ -1,11 +1,12 @@
-"""Portable HDF5 exchange of prepared ExoMol PreMODIT line densities.
+"""Portable ExoMol PreMODIT line densities and separate HDF5 LineMaps.
 
-Unlike calculator checkpoints, these files contain no line-sized arrays or
-Python objects. Reading requires only NumPy and h5py; writer-only dependencies
-are imported inside :func:`save_lbd`.
+The portable LBD contains no line-sized arrays or Python objects. Reading
+it requires only NumPy and h5py. Optional LineMaps live in separate files.
 """
 
+from contextlib import contextmanager
 from datetime import datetime, timezone
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -15,7 +16,7 @@ import tempfile
 import h5py
 import numpy as np
 
-__all__ = ["collect_lbd_metadata", "save_lbd", "load_lbd"]
+__all__ = ["collect_lbd_metadata", "save_lbd", "load_lbd", "save_line_map"]
 
 _FORMAT = "exojax-premodit-lbd"
 _VERSION = "1.0"
@@ -252,6 +253,20 @@ def collect_lbd_metadata(mdb, *, doi, date_id, valid_wavenumber_range):
     )
 
 
+@contextmanager
+def _temporary_artifact(path):
+    """Publish only a complete file without replacing an existing destination."""
+    descriptor, temporary = tempfile.mkstemp(
+        prefix=f".{path.name}.", suffix=".tmp", dir=path.parent
+    )
+    os.close(descriptor)
+    try:
+        yield temporary
+        os.link(temporary, path)
+    finally:
+        os.unlink(temporary)
+
+
 def save_lbd(opa, path, *, metadata):
     """Export an initialized, float64 ExoMol OpaPremodit to a portable .h5 file.
 
@@ -366,11 +381,7 @@ def save_lbd(opa, path, *, metadata):
     result.update(mol_mass=float(opa.molmass), premodit=p, provenance=provenance)
     _validate(arrays, result)
 
-    descriptor, temporary = tempfile.mkstemp(
-        prefix=f".{path.name}.", suffix=".tmp", dir=path.parent
-    )
-    os.close(descriptor)
-    try:
+    with _temporary_artifact(path) as temporary:
         with h5py.File(temporary, "w") as handle:
             handle.attrs.update(format=_FORMAT, schema_version=_VERSION)
             for name in _IDENTITY:
@@ -404,11 +415,6 @@ def save_lbd(opa, path, *, metadata):
                 "temperature", data=arrays["pf_temperature"]
             ).attrs["units"] = "K"
             partition.create_dataset("Q", data=arrays["pf_Q"]).attrs["units"] = "1"
-        # A hard link publishes the complete file atomically without clobbering
-        # a destination created by another process since the initial check.
-        os.link(temporary, path)
-    finally:
-        os.unlink(temporary)
 
 
 def load_lbd(path):
@@ -476,3 +482,117 @@ def load_lbd(path):
     except KeyError as exc:
         raise ValueError(f"Missing required LBD field: {exc}") from exc
     return arrays, metadata
+
+
+_MAP_FORMAT = "exojax-premodit-line-map"
+_MAP_COLUMNS = ("rows", "strength", "nu_index", "nu_fraction", "energy_index")
+
+
+def _coeff_digest(coeff):
+    """Identify the exact LBD without materializing a second copy of it."""
+    if coeff.ndim != 4 or coeff.shape[0] not in (1, 2, 3) or coeff.dtype != np.float64:
+        raise ValueError("Expected a four-dimensional float64 LBD.")
+    digest = hashlib.sha256(str(coeff.shape).encode("ascii"))
+    for block in np.nditer(
+        coeff, flags=["external_loop", "buffered"], order="C",
+        op_flags=["readonly", "contig"], op_dtypes="<f8", buffersize=65536,
+    ):
+        digest.update(block)
+    return digest.hexdigest()
+
+
+def save_line_map(opa, path, *, release=False):
+    """Write an opt-in PreMODIT LineMap to a separate, new HDF5 file.
+
+    Build the calculator with ``retain_line_map=True``. This file contains
+    per-line data and belongs to the original LBD and input row ordering.
+    With ``release=True``, drop the calculator's map only after publication.
+    Neither ``save_lbd`` nor ``saveopa`` includes it.
+    """
+    line_map = getattr(opa, "_line_map", None)
+    if line_map is None:
+        raise ValueError("Build the calculator with retain_line_map=True before saving.")
+    path = Path(path)
+    if path.suffix not in (".h5", ".hdf5"):
+        raise ValueError("A LineMap must use .h5 or .hdf5.")
+    if path.exists() or path.is_symlink():
+        raise FileExistsError(path)
+
+    columns = {key: getattr(line_map, key) for key in _MAP_COLUMNS}
+    for order, weights in enumerate(line_map.energy_weights):
+        columns[f"weight_{order}"] = weights
+    if line_map.broadening is not None:
+        columns["base"], columns["fractions"], columns["neighbors"] = line_map.broadening
+
+    with _temporary_artifact(path) as temporary:
+        with h5py.File(temporary, "w") as handle:
+            handle.attrs.update(
+                format=_MAP_FORMAT, schema_version="1.0", input_size=line_map.size,
+                lbd_sha256=_coeff_digest(opa.lbd_coeff),
+            )
+            for name, data in columns.items():
+                dataset = handle.create_dataset(
+                    name, shape=data.shape, dtype="i8" if data.dtype.kind == "i" else "f8",
+                    chunks=(min(8192, len(data)), *data.shape[1:]),
+                    shuffle=True, compression="gzip", compression_opts=1, fletcher32=True,
+                )
+                for start in range(0, len(data), 65536):
+                    s = slice(start, start + 65536)
+                    dataset[s] = data[s]
+    if release:
+        opa._line_map = None
+
+
+@contextmanager
+def _open_line_map(path, coeff):
+    """Keep line columns on disk and read only the shared grid lookup eagerly."""
+    from exojax.opacity.premodit.lbd import _LineMap
+
+    # Each open column gets its own HDF5 cache. A sequential scan only needs
+    # the current chunk (at most 8192 rows of three 64-bit values).
+    with h5py.File(path, "r", rdcc_nbytes=256 * 1024) as handle:
+        if (
+            handle.attrs.get("format") != _MAP_FORMAT
+            or handle.attrs.get("schema_version") != "1.0"
+        ):
+            raise ValueError("Unsupported LineMap format or schema version.")
+        if handle.attrs.get("lbd_sha256") != _coeff_digest(coeff):
+            raise ValueError("LineMap does not match these LBD coefficients.")
+
+        def column(name, kind, shape):
+            ds = handle.get(name)
+            if (
+                not isinstance(ds, h5py.Dataset) or ds.shape != shape
+                or ds.dtype.kind != kind or ds.dtype.itemsize != 8
+            ):
+                raise ValueError(f"Missing or invalid LineMap column: {name}")
+            return ds
+
+        size = handle.attrs.get("input_size")
+        rows = handle.get("rows")
+        if (
+            not isinstance(size, (int, np.integer)) or not isinstance(rows, h5py.Dataset)
+            or rows.ndim != 1 or not 0 < len(rows) <= size
+        ):
+            raise ValueError("Invalid LineMap input size or rows.")
+        n = len(rows)
+        columns = {
+            key: column(key, "f" if key in ("strength", "nu_fraction") else "i", (n,))
+            for key in _MAP_COLUMNS
+        }
+        weights = tuple(column(f"weight_{k}", "f", (n,)) for k in range(coeff.shape[0]))
+        broadening = None
+        if coeff.shape[2] > 1:
+            table = handle.get("neighbors")
+            if (
+                not isinstance(table, h5py.Dataset) or table.ndim != 2
+                or not 0 < len(table) <= coeff.shape[2]
+            ):
+                raise ValueError("Invalid LineMap broadening table.")
+            neighbors = column("neighbors", "i", (len(table), 3))[()]
+            if neighbors.min() < 0 or neighbors.max() >= coeff.shape[2]:
+                raise ValueError("Invalid LineMap broadening neighbor.")
+            broadening = (
+                column("base", "i", (n,)), column("fractions", "f", (n, 2)), neighbors
+            )
+        yield _LineMap(size=int(size), **columns, energy_weights=weights, broadening=broadening)

@@ -1,12 +1,15 @@
 """Log-strength derivatives of the actual, cropped PreMODIT deposits."""
 
+import h5py
 import jax
 import jax.numpy as jnp
 import numpy as np
 import pytest
 
 from exojax.database.contracts import Lines, MDBMeta, MDBSnapshot
-from exojax.opacity import OpaPremodit, saveopa
+from exojax.opacity import (
+    OpaPremodit, lbd_log_strength_vjp_from_file, load_lbd, save_lbd, save_line_map, saveopa,
+)
 
 GRID = np.geomspace(1000.0, 1004.0, 64)
 # Unsorted input, both endpoints, two excluded rows and a 2:1 blend.
@@ -118,3 +121,121 @@ def test_tracking_requires_double_precision():
     jax.config.update("jax_enable_x64", False)
     with pytest.warns(UserWarning), pytest.raises(ValueError, match="64-bit"):
         build(track=True, allow_32bit=True)
+
+
+@pytest.mark.parametrize("mode", [0, 1, 2])
+@pytest.mark.parametrize("multi", [False, True])
+def test_disk_pullback_matches_memory_one_read_per_column(tmp_path, monkeypatch, mode, multi):
+    opa = build(track=True, mode=mode, multi=multi)
+    bar = np.random.default_rng(12).normal(size=opa.lbd_coeff.shape)
+    bar[1:] *= 1e19
+    expected = opa.lbd_log_strength_vjp(bar)
+    path = tmp_path / "lines.h5"
+    save_line_map(opa, path, release=True)
+    assert opa._line_map is None
+    out = np.lib.format.open_memmap(tmp_path / "out.npy", mode="w+", dtype="f8", shape=S.shape)
+    out.fill(np.nan)
+
+    # Every per-line column must be sliced exactly once for each block.
+    reads = {}
+    original = h5py.Dataset.__getitem__
+
+    def record(ds, key, **kwargs):
+        if ds.name != "/neighbors":
+            assert isinstance(key, slice)
+            reads.setdefault(ds.name, []).append((key.start, key.stop))
+        return original(ds, key, **kwargs)
+
+    monkeypatch.setattr(h5py.Dataset, "__getitem__", record)
+    actual = opa.lbd_log_strength_vjp(bar, line_map_path=path, block_size=2, out=out)
+    assert actual is out
+    np.testing.assert_array_equal(out, expected)
+    assert len(reads) == 6 + mode + 2 * multi
+    assert all(v == [(0, 2), (2, 4), (4, 6)] for v in reads.values())
+
+
+def test_disk_map_after_reload(tmp_path):
+    opa = build(track=True, multi=True)
+    path = tmp_path / "lines.h5"
+    save_line_map(opa, path)
+    saveopa(opa, str(tmp_path / "opacity"), format="npz")
+    save_lbd(opa, tmp_path / "lbd.h5", metadata=dict(
+        mol_name="CO", key_iso_ll="12C-16O__synthetic", DOI="synthetic",
+        Date_ID="test", broadener="H2", valid_wavenumber_range=[1001., 1003.],
+        provenance={"source": "synthetic test lines"},
+    ))
+    restored = OpaPremodit.from_saved_opa(str(tmp_path / "opacity.npz"))
+    arrays, _ = load_lbd(tmp_path / "lbd.h5")
+    temp, pressure = jnp.array([550., 950.]), jnp.array([0.1, 1.])
+
+    def objective(c):
+        return restored.xsmatrix(temp, pressure, lbd_coeff=c).sum()
+
+    bar = jax.grad(objective)(jnp.asarray(restored.lbd_coeff))
+    expected = opa.lbd_log_strength_vjp(bar)
+    np.testing.assert_array_equal(
+        restored.lbd_log_strength_vjp(bar, line_map_path=path, block_size=1), expected
+    )
+    np.testing.assert_array_equal(
+        lbd_log_strength_vjp_from_file(np.asfortranarray(arrays["lbd_coeff"]), bar, path),
+        expected,
+    )
+
+
+def test_line_map_rejects_wrong_lbd_and_invalid_file(tmp_path):
+    opa = build(track=True)
+    path = tmp_path / "map.h5"
+    save_line_map(opa, path)
+    bar = np.ones_like(opa.lbd_coeff)
+    other = build(2 * S, track=True)
+    with pytest.raises(ValueError, match="does not match"):
+        other.lbd_log_strength_vjp(bar, line_map_path=path)
+    with h5py.File(path, "r+") as f:
+        value = f["strength"][2]
+        f["strength"][2] = np.nan
+    with pytest.raises(ValueError, match="strength"):
+        opa.lbd_log_strength_vjp(bar, line_map_path=path, block_size=2)
+    with h5py.File(path, "r+") as f:
+        f["strength"][2] = value
+        f["rows"][2] = f["rows"][1]
+    with pytest.raises(ValueError, match="increasing"):
+        opa.lbd_log_strength_vjp(bar, line_map_path=path, block_size=2)
+    with h5py.File(path, "r+") as f:
+        del f["weight_1"]
+    with pytest.raises(ValueError, match="weight_1"):
+        opa.lbd_log_strength_vjp(bar, line_map_path=path)
+    with h5py.File(path, "r+") as f:
+        f.attrs["schema_version"] = "2.0"
+    with pytest.raises(ValueError, match="schema"):
+        opa.lbd_log_strength_vjp(bar, line_map_path=path)
+
+
+def test_line_map_write_failure_keeps_memory_map(tmp_path, monkeypatch):
+    path = tmp_path / "map.h5"
+    with pytest.raises(ValueError, match="retain_line_map"):
+        save_line_map(build(), path)
+    opa = build(track=True)
+    save_line_map(opa, path)
+    with pytest.raises(FileExistsError):
+        save_line_map(opa, path, release=True)
+
+    def fail(*args, **kwargs):
+        raise OSError("interrupted write")
+
+    monkeypatch.setattr(h5py.Group, "create_dataset", fail)
+    with pytest.raises(OSError, match="interrupted"):
+        save_line_map(opa, tmp_path / "broken.h5", release=True)
+    assert opa._line_map is not None
+    assert list(tmp_path.iterdir()) == [path]
+
+
+def test_pullback_rejects_invalid_buffers_and_block_sizes():
+    opa = build(track=True)
+    bar = np.ones_like(opa.lbd_coeff)
+    for size in (0, -1, 0.5, True):
+        with pytest.raises(ValueError, match="block_size"):
+            opa.lbd_log_strength_vjp(bar, block_size=size)
+    for out in (np.zeros(1), np.zeros_like(S, dtype="f4"), bar.ravel()[:S.size]):
+        with pytest.raises(ValueError, match="out"):
+            opa.lbd_log_strength_vjp(bar, out=out)
+    assert np.all(bar == 1.0)

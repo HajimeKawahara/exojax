@@ -14,7 +14,7 @@ import numpy as np
 from exojax.opacity.base import OpaCalc
 from exojax.opacity.premodit.stitching import xsmatrix_stitch, xsvector_stitch
 from exojax.opacity import initspec
-from exojax.opacity.premodit.lbd import _LineMap
+from exojax.opacity.premodit.lbd import _LineMap, lbd_log_strength_vjp_from_file
 from exojax.opacity.premodit.lbderror import optimal_params
 from exojax.opacity.premodit.info import PreMODITInfo
 from exojax.utils.checkarray import is_outside_range
@@ -115,7 +115,7 @@ class OpaPremodit(OpaCalc):
                 unaffected. Defaults to True (same as prior behavior).
             retain_line_map: Keep the per-line deposits in host memory for
                 ``lbd_log_strength_vjp``. Requires FP64 and nstitch=1.
-                Saved opacities do not include this map.
+                Use ``save_line_map`` to persist it separately from the opacity.
             profile_kernel: Closed-mode Voigt kernel: ``"analytic"`` uses the
                 existing Fourier expression; ``"real_space"`` FFTs the sampled
                 LPF Voigt. None preserves the existing defaults: analytic for
@@ -884,11 +884,19 @@ class OpaPremodit(OpaCalc):
             raise ValueError("nstitch should be integer and larger than 1.")
         return xsm
 
-    def lbd_log_strength_vjp(self, coeff_bar) -> np.ndarray:
+    def lbd_log_strength_vjp(
+        self, coeff_bar, *, line_map_path=None, block_size=65536, out=None
+    ) -> np.ndarray:
         """Return the derivative of a scalar with respect to each log line strength.
 
-        Build with ``retain_line_map=True``. Supply the float64 cotangent of the
-        stored LBD coefficients evaluated at this calculator's original state.
+        Build with ``retain_line_map=True`` or pass the matching HDF5 file from
+        ``save_line_map`` as ``line_map_path``, including on restored calculators.
+        An explicit file takes precedence over the in-memory map. Read up to
+        ``block_size`` retained lines at a time. Optional ``out`` is a writable
+        float64 vector or memmap of input size. Discard it if a read fails.
+
+        Supply the float64 cotangent of the stored LBD coefficients evaluated
+        at this calculator's original state.
         For example, given a scalar function ``score`` of the cross sections::
 
             def objective(c):
@@ -901,9 +909,15 @@ class OpaPremodit(OpaCalc):
         the grid. Each perturbation multiplies one reference strength by exp(u)
         at fixed line data and grid. Call this method outside JAX transforms.
         """
+        if line_map_path is not None:
+            if self.nstitch != 1:
+                raise ValueError("A LineMap requires nstitch=1.")
+            return lbd_log_strength_vjp_from_file(
+                self.lbd_coeff, coeff_bar, line_map_path, block_size=block_size, out=out
+            )
         if self._line_map is None:
-            raise ValueError("Rebuild from the line list with retain_line_map=True.")
-        return self._line_map.pullback(self.lbd_coeff, coeff_bar)
+            raise ValueError("Pass line_map_path or rebuild with retain_line_map=True.")
+        return self._line_map.pullback(self.lbd_coeff, coeff_bar, block_size, out)
 
     def plot_broadening_parameters(self, figname="broadpar_grid.png", crit=300000):
         """plot broadening parameters and grids

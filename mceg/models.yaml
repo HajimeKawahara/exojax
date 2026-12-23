@@ -229,7 +229,7 @@ files:
       fixed-grid indices and weights during construction; temperature and coefficient inputs remain dynamic.
       Detailed scientific review remains pending; this hash is not validation.
   src/exojax/opacity/premodit/api.py:
-    sha256: 4736e111c30b4c6edbd70b5f77f26af05e91b8b09fe4460a46f6a1c0874d70b4
+    sha256: b637867d15219fa78a9bc942d5d92863802ea726c8ee89e1be1494bbcad26954
     role: model
     note: API and model-boundary inspection identifies opacity.premodit.order0, opacity.premodit.order1, opacity.premodit.order2.
       Detailed scientific review remains pending; this hash is not validation.
@@ -352,7 +352,7 @@ files:
     note: Python Protocols for partition-function and broadening injection; these are runtime interfaces, not MCEG
       integration.
   src/exojax/opacity/premodit/lbd_io.py:
-    sha256: 0ba4ec7a9fe50eead568b71891d5d84127ea8f9027e3d27e0d6320d0ef3de7b4
+    sha256: e236a2bfe207e1100e495659109720475d69647b46631669e6ba0f5f395aecca
     role: support
     note: HDF5 serialization, schema checks and provenance collection for prepared PreMODIT arrays. Stores existing
       coefficient encoding, constants and evaluation conventions; does not evaluate opacity or establish scientific accuracy.

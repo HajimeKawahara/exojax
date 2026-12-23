@@ -93,6 +93,70 @@ the completed file only after writing succeeds and refuses to overwrite an
 existing path. Float32 coefficients are rejected rather than promoted after
 generation. Neither writing nor reading downloads molecular data.
 
+Streaming line-strength derivatives
+-----------------------------------
+
+A LineMap records how each input line contributed to the LBD. To recover
+the derivative of a scalar measurement with respect to each log strength,
+save the map once from the original line list. An LBD alone cannot recover
+the contributions of lines that fell in the same cell.
+
+.. code-block:: python
+
+    from exojax.opacity import OpaPremodit, save_lbd, save_line_map
+
+    opa = OpaPremodit.from_snapshot(
+        snapshot, nu_grid, auto_trange=(500.0, 1500.0),
+        diffmode=1, retain_line_map=True,
+    )
+    save_line_map(opa, "lines.h5", release=True)
+    save_lbd(opa, "opacity.h5", metadata=metadata)  # Optional ExoMol export
+
+The initial build still needs the in-memory map. At first order, allow
+56 bytes per retained line for single broadening or about 80 for multiple
+broadening grid points. The writer creates a separate file and refuses to
+overwrite an existing path. With ``release=True`` the calculator drops its
+map after a successful save. Both ``save_lbd`` and ``saveopa`` keep their
+existing formats.
+
+Use the same calculator or restore it with ``OpaPremodit.from_saved_opa``.
+For example, differentiate a scalar score of the cross sections in FP64
+with ``nstitch=1``.
+
+.. code-block:: python
+
+    import jax
+    import jax.numpy as jnp
+
+    def objective(c):
+        return score(opa.xsmatrix(T, P, lbd_coeff=c))
+
+    bar = jax.grad(objective)(jnp.asarray(opa.lbd_coeff))
+    slopes = opa.lbd_log_strength_vjp(bar, line_map_path="lines.h5", block_size=8192)
+
+If you already have the coefficient gradient and a portable LBD, you can
+skip restoring the calculator. To write the result directly to a NumPy file,
+use the number of original input rows, including excluded lines.
+
+.. code-block:: python
+
+    import numpy as np
+    from exojax.opacity import load_lbd, lbd_log_strength_vjp_from_file
+
+    arrays, _ = load_lbd("opacity.h5")
+    out = np.lib.format.open_memmap(
+        "slopes.npy", mode="w+", dtype=np.float64, shape=(n_input,),
+    )
+    lbd_log_strength_vjp_from_file(arrays["lbd_coeff"], bar, "lines.h5", out=out)
+    out.flush()
+
+Each file-based call checks a digest of the original LBD coefficients and reads the
+map in blocks of 65,536 retained lines by default. The coefficients, their
+gradient and the shared broadening lookup remain in memory. Output follows
+the input order recorded in the map, with zeros outside the grid. Keep that
+row ordering with your analysis, since different line lists can produce
+identical summed coefficients. Discard a partial output if a read fails.
+
 HDF5 contract
 -------------
 
