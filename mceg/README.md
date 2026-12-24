@@ -31,8 +31,9 @@ does not certify that every scientific assumption has been discovered.
 The [initial coverage report](evidence/coverage.json) links 23 of 65 variants
 to six contracts. The RCE contract adds five links covering the host and device
 solvers, both implicit derivative implementations and the likelihood adapter.
-OrthRAMP and line mixing each add one model. In total,
-30 of 67 variants have a contract and 37 have none. Contract coverage alone
+OrthRAMP, line mixing and spherical shell transfer each add one model.
+The shell transfer link covers only the pure-absorption chord depth.
+In total, 31 of 68 variants have a contract and 37 have none. Contract coverage alone
 cannot establish scientific support.
 
 The [RCE comparisons](evidence/rce_samples.json) cover ten synthetic

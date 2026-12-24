@@ -86,6 +86,39 @@ Lastly, although it may not be widely used, there is a radiative transfer method
 (though surface reflection can be included). 
 This can be utilized for calculating transmitted light through Earth's atmosphere or reflected light in cases without atmospheric scattering.
 
+Radiation inside spherical shells
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+The gas along a ray sees a range of intensities. To retain this information,
+``spherical_shell_paths`` keeps the two crossings of a shell in travel order.
+``spherical_shell_transfer`` integrates the intensity over each segment in both
+directions, for prescribed extinction and emissivity per unit length.
+
+.. figure:: ../figures/spherical_shell_transfer.png
+   :alt: A chord of length eight and a ray starting at the core. Along the chord the intensity falls from one to 0.368.
+
+   The blue chord has optical depth one. Its forward mean is 0.632.
+   With no light entering from the right, the two-direction mean is 0.316.
+
+.. code-block:: python
+
+    import jax.numpy as jnp
+    from exojax.rt import spherical_shell_paths, spherical_shell_transfer
+
+    paths = spherical_shell_paths(jnp.array([5., 2.]), jnp.array([3.]))
+    field = spherical_shell_transfer(
+        paths, extinction=jnp.array([[1/8]]), emissivity=jnp.zeros((1, 1)),
+        incident_left=jnp.ones((1, 1)), incident_right=jnp.zeros((1, 1)),
+        ray_weight=jnp.ones(1),
+    )
+    print(field.outgoing_right, field.mean_intensity)  # [[0.367879...]] [[0.316060...]]
+
+For a shell average, sample impact parameters across the disk and supply
+projected area weights. Where ``paths.hits_core`` is true, the left boundary
+is the core surface. Under spherical symmetry, double these rays' weights
+to represent both disconnected intervals. Each segment contributes its
+area times length to ``field.volume``. A zero volume flags an unsampled shell.
+
 Atmospheric Radiative Transfer (art) class
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

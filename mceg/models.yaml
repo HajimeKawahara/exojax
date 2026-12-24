@@ -280,7 +280,7 @@ files:
     note: API and model-boundary inspection identifies observation.rotation, observation.rotation_transit. Detailed
       scientific review remains pending; this hash is not validation.
   src/exojax/rt/chord.py:
-    sha256: af51e8a61ee15bb9d3048c310a7512a188b0a89548ce6c2aefce4d3420490bbd
+    sha256: 71f4df67ff9d7717f20d9c7073f0a2ee2cc61d73687bb747f77e4061cdac60f8
     role: model
     note: API and model-boundary inspection identifies transmission.simpson, transmission.trapezoid. Detailed scientific
       review remains pending; this hash is not validation.
@@ -317,6 +317,10 @@ files:
       emission.fbased2st, emission.fbased2st_surface, transmission.simpson, transmission.trapezoid, scattering.emission.lart,
       scattering.emission.fluxadding, scattering.emission.sfm2st, scattering.reflection. Detailed scientific review
       remains pending; this hash is not validation.
+  src/exojax/rt/spherical.py:
+    sha256: 8640a4c88337d0946e0fe0ffc812945fb7ed54d3b5ece39045b356700133cedd
+    role: model
+    note: Ordered straight paths and bidirectional transfer with fixed shell coefficients and supplied ray weights.
   src/exojax/rt/toon.py:
     sha256: 3010a7416ca86d0f5878e48bf6609a1d8fae5d7d661b1dc358eb02c062e9288a
     role: model
@@ -638,6 +642,17 @@ models:
   contracts:
   - path: mceg/contracts/thermal_emission.yaml
     model_id: exojax.thermal_emission
+- id: exojax.spherical_transfer
+  description: The transmission link covers only chord depth for unobstructed rays with zero emission and
+    nonnegative extinction. Core illumination, internal means and local emissivity responses have no contract.
+  bindings:
+  - path: src/exojax/rt/spherical.py
+    symbol: spherical_shell_paths
+  - path: src/exojax/rt/spherical.py
+    symbol: spherical_shell_transfer
+  contracts:
+  - path: mceg/contracts/transmission.yaml
+    model_id: exojax.transmission
 - id: exojax.transmission.simpson
   description: Spherical pure-absorption transit with simpson area integration. ArtTransPure returns squared radius
     normalized by the bottom radius, not stellar-normalized transit depth.

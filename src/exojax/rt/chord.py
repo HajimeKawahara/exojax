@@ -27,7 +27,9 @@ def safe_sqrt(x):
 def _(primals, tangents):
     (x,), (t,) = primals, tangents
     y = safe_sqrt(x)
-    dx = jnp.where(x > 0, t / (2 * y), 0.0)
+    # The transposed JVP must also avoid dividing a zero cotangent by zero.
+    denominator = jnp.where(x > 0, 2 * y, 1.0)
+    dx = jnp.where(x > 0, t / denominator, 0.0)
     return y, dx
 
 

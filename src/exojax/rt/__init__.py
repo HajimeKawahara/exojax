@@ -27,6 +27,8 @@ _ALIAS: Final[dict[str, str]] = {
     "OpartReflectPure": "exojax.rt.reflect:OpartReflectPure",
     "OpartReflectEmis": "exojax.rt.reflect:OpartReflectEmis",
     "layer_optical_depth_multi": "exojax.rt.multimol:layer_optical_depth_multi",
+    "spherical_shell_paths": "exojax.rt.spherical:spherical_shell_paths",
+    "spherical_shell_transfer": "exojax.rt.spherical:spherical_shell_transfer",
 }
 
 __all__ = list(_ALIAS)          # tab completion & help()
