@@ -1,5 +1,7 @@
+from typing import NamedTuple
+
 import jax.numpy as jnp
-from jax import custom_jvp, jit
+from jax import Array, custom_jvp, jit
 
 
 @custom_jvp
@@ -15,9 +17,7 @@ def safe_sqrt(x):
         jnp.ndarray: Element-wise square root of the input array.
 
     Notes:
-        * Without @jit on functions such as ``chord_geometric_matrix_lower``
-          or ``chord_geometric_matrix``, both branches of jnp.where may
-          execute and still cause a divide-by-zero.
+        * The zero derivative at a tangent is a numerical convention.
         * Added in PR #598.
     """
     return jnp.sqrt(x)
@@ -27,8 +27,60 @@ def safe_sqrt(x):
 def _(primals, tangents):
     (x,), (t,) = primals, tangents
     y = safe_sqrt(x)
-    dx = jnp.where(x > 0, t / (2 * y), 0.0)
+    # A masked zero cotangent must also have a finite divisor in reverse mode.
+    denominator = jnp.where(x > 0, 2 * y, 1.0)
+    dx = jnp.where(x > 0, t / denominator, 0.0)
     return y, dx
+
+
+class ShellPaths(NamedTuple):
+    """Shell visits in travel order, with one row of lengths per ray."""
+
+    layer: Array
+    length: Array
+    hits_core: Array
+
+
+@jit
+def spherical_shell_paths(radius: Array, impact: Array) -> ShellPaths:
+    """Trace straight rays through concentric shells toward an observer.
+
+    Args:
+        radius: Strictly decreasing nonnegative shell edges (N + 1,), outermost first.
+        impact: Nonnegative impact parameters (R,) in the same length unit.
+
+    Returns:
+        Layer indices (2N,), segment lengths (R, 2N) in the input unit and
+        a core hit mask (R,). Missed or hidden segments have zero length.
+        A ray crossing the opaque core starts at its near surface. A tangent
+        retains both halves. Differentiate only at fixed intersections.
+    """
+    if radius.ndim != 1 or radius.size < 2 or impact.ndim != 1:
+        raise ValueError("Expected at least two radial edges and a vector of impacts")
+
+    radius = radius.astype(jnp.result_type(radius, impact, 1.0))
+    b = impact[:, None]
+    z = safe_sqrt(jnp.maximum((radius - b) * (radius + b), 0.0))
+    outer, inner = z[:, :-1], z[:, 1:]
+
+    # Rationalize outer - inner for thin shells. A ray that turns in the
+    # shell travels from the outer edge to the point of closest approach.
+    delta = (radius[:-1] - radius[1:]) * (radius[:-1] + radius[1:])
+    denominator = jnp.where(inner > 0, outer + inner, 1.0)
+    half = jnp.where(inner > 0, delta / denominator, outer)
+
+    # The far half runs inward, the near half outward. Mask only the far
+    # visits behind the core, keeping the same segment order for every ray.
+    n = radius.size - 1
+    layer = jnp.arange(n)
+    length = jnp.concatenate((half, half[:, ::-1]), axis=1)
+    hits_core = impact < radius[-1]
+    far = jnp.arange(2 * n) < n
+    return ShellPaths(
+        jnp.concatenate((layer, layer[::-1])),
+        jnp.where(hits_core[:, None] & far, 0.0, length),
+        hits_core,
+    )
 
 
 @jit

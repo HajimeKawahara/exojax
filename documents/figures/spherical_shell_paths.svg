@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 440" width="560" height="440"
+     font-family="DejaVu Sans, sans-serif" font-size="17" text-anchor="middle" fill="#17304b">
+  <title>Segment lengths along two rays through shells of radii 20, 13 and 10</title>
+  <rect width="560" height="440" fill="white"/>
+  <circle cx="280" cy="220" r="200" fill="#e1edff" stroke="#6192ce"/>
+  <circle cx="280" cy="220" r="130" fill="#b9eae0" stroke="#2e9387"/>
+  <circle cx="280" cy="220" r="100" fill="#243d56"/>
+  <text x="280" y="226" fill="white">Opaque core</text>
+  <text x="280" y="341" fill="#075f55">Layer 1</text>
+  <text x="280" y="390" fill="#20589a">Layer 0</text>
+  <text x="44" y="106">b = 12</text>
+  <text x="44" y="226">b = 0</text>
+  <path d="M88 100H120 M440 100H510 M480 220H510" stroke="#17304b" stroke-width="2"/>
+  <path d="M520 100l-13 -6v12z M520 220l-13 -6v12z"/>
+  <path d="M120 100H230 M330 100H440 M410 220H480" stroke="#20589a" stroke-width="5"/>
+  <path d="M230 100H330 M380 220H410" stroke="#087b6a" stroke-width="5"/>
+  <path d="M120 93v14 M230 93v14 M280 93v14 M330 93v14 M440 93v14
+           M380 213v14 M410 213v14 M480 213v14" stroke="#17304b" stroke-width="2"/>
+  <g font-weight="bold">
+    <text x="175" y="84">11</text><text x="255" y="84">5</text>
+    <text x="305" y="84">5</text><text x="385" y="84">11</text>
+    <text x="395" y="204">3</text><text x="445" y="204">7</text>
+  </g>
+</svg>
