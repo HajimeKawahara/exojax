@@ -32,6 +32,8 @@ _ALIAS: Final[dict[str, str]] = {
     "saveopa": "exojax.opacity.io.ioopa:saveopa",
     "save_lbd": "exojax.opacity.premodit.lbd_io:save_lbd",
     "load_lbd": "exojax.opacity.premodit.lbd_io:load_lbd",
+    "save_line_map": "exojax.opacity.premodit.lbd_io:save_line_map",
+    "lbd_log_strength_vjp_from_file": "exojax.opacity.premodit.lbd:lbd_log_strength_vjp_from_file",
     "collect_lbd_metadata": "exojax.opacity.premodit.lbd_io:collect_lbd_metadata",
 }
 
