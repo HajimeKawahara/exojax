@@ -1,7 +1,70 @@
+from dataclasses import dataclass
+
 import numpy as np
 
+from exojax.opacity._common.lsd import _broadening_neighbors
 from exojax.utils.constants import hcperk
 from exojax.utils.indexing import npgetix
+
+
+@dataclass(frozen=True)
+class _LineMap:
+    """Sparse deposits in input row order, retained only on request."""
+
+    size: int
+    rows: np.ndarray
+    strength: np.ndarray
+    nu_index: np.ndarray
+    nu_fraction: np.ndarray
+    energy_index: np.ndarray
+    energy_weights: tuple[np.ndarray, ...]
+    broadening: tuple[np.ndarray, np.ndarray, np.ndarray] | None
+
+    def _deposits(self, s):
+        """Yield indices and contributions for one block of retained lines."""
+        a = self.nu_fraction[s]
+        if self.broadening is None:
+            bins = ((np.zeros_like(self.nu_index[s]), 1.0),)
+        else:
+            base, fractions, neighbors = self.broadening
+            bins = _broadening_neighbors(base[s], fractions[s], neighbors)
+
+        for j, wy in bins:
+            for di, wx in enumerate((1.0 - a, a)):
+                i = self.nu_index[s] + di
+                strength = self.strength[s] * wx * wy
+                for order, upper in enumerate(self.energy_weights):
+                    b = upper[s]
+                    lower = 1.0 - b if order == 0 else -b
+                    for dk, wz in enumerate((lower, b)):
+                        yield order, i, j, self.energy_index[s] + dk, strength * wz
+
+    def pullback(self, coeff, coeff_bar, block_size=65536):
+        """Transpose the cropped scatter, including the log encoding of order zero."""
+        bar = np.asarray(coeff_bar)
+        if bar.shape != coeff.shape:
+            raise ValueError("coeff_bar must have the same shape as lbd_coeff.")
+        # Reductions avoid allocating a Boolean array the size of the LBD.
+        if bar.dtype != np.float64 or not (np.isfinite(bar.min()) and np.isfinite(bar.max())):
+            raise ValueError("coeff_bar must contain finite float64 values.")
+
+        result = np.zeros(self.size)
+        for start in range(0, self.rows.size, block_size):
+            s = slice(start, start + block_size)
+            grad = np.zeros_like(self.strength[s])
+            for order, i, j, k, deposit in self._deposits(s):
+                # Discard the forward padding, including the wrapped index -1.
+                keep = (i < coeff.shape[1]) & (k >= 0) & (k < coeff.shape[3])
+                cell = (order, i[keep], j[keep], k[keep])
+                share = deposit[keep]
+                if order == 0:
+                    density = np.exp(coeff[cell])
+                    share = np.divide(
+                        share, density, out=np.zeros_like(share), where=density > 0
+                    )
+                grad[keep] += share * bar[cell]
+            result[self.rows[s]] = grad
+        return result
 
 
 def lbd_coefficients(elower_lines,
