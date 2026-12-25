@@ -10,5 +10,6 @@ from exojax.rt.emis import OpartEmisScat as OpartEmisScat
 from exojax.rt.reflect import OpartReflectPure as OpartReflectPure
 from exojax.rt.reflect import OpartReflectEmis as OpartReflectEmis
 from exojax.rt.multimol import layer_optical_depth_multi as layer_optical_depth_multi
+from exojax.rt.chord import spherical_shell_paths as spherical_shell_paths
 
 __all__: list[str]

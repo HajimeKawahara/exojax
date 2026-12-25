@@ -280,10 +280,10 @@ files:
     note: API and model-boundary inspection identifies observation.rotation, observation.rotation_transit. Detailed
       scientific review remains pending; this hash is not validation.
   src/exojax/rt/chord.py:
-    sha256: af51e8a61ee15bb9d3048c310a7512a188b0a89548ce6c2aefce4d3420490bbd
+    sha256: 2f705c88f357f31a6fe74bc9dc515cd958b66dbaa1a15b5681b283fcaac3d5f0
     role: model
-    note: API and model-boundary inspection identifies transmission.simpson, transmission.trapezoid. Detailed scientific
-      review remains pending; this hash is not validation.
+    note: Chord geometry for transmission.simpson and transmission.trapezoid. The transmission contract covers
+      the summed unobstructed path. Visit order and core hits in spherical_shell_paths have separate unit tests.
   src/exojax/rt/emis.py:
     sha256: e0668f38f84fc6dd17d3fcfe42e26f7ed7b089edda8b195f75e9d1253e2ae918
     role: model
