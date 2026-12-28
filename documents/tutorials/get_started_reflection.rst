@@ -345,11 +345,6 @@ import of miepython, for example by starting Jupyter with
     miegrid_lognorm_NH3.mg  was generated.
 
 
-.. parsed-literal::
-
-
-
-
 If you have already generated *miegrid*, you can load it using
 ``load_miegrid``.
 
@@ -409,7 +404,7 @@ Mie scattering is ``OpaMie``.
 
 
 
-.. parsed-literal::
+.. code-block:: text
 
     default elower grid trange (degt) file version: 2
     Robust range: 79.45501192821337 - 740.1245313998245 K

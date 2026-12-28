@@ -410,11 +410,6 @@ The Mie scattering can be computed using ``OpaMie``.
     Please be careful when you use the wavelength grid.
 
 
-.. parsed-literal::
-
-
-
-
 The geometric approximation neglects the wavelength dependence of the
 Mie extinction efficiency. The profiles below show the resulting
 difference for the same cloud distribution.
