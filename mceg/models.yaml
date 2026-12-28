@@ -295,6 +295,11 @@ files:
     role: model
     note: API and model-boundary inspection identifies absorption.direct_beam, ckd.transfer. Detailed scientific
       review remains pending; this hash is not validation.
+  src/exojax/rt/gray.py:
+    sha256: 0f4b2936da51afda45492ffe647301bf76d1acaea1b37ea2c25e0bff85cd118f
+    role: model
+    note: Factorization of emission.ibased for columns sharing gas depths and sources with gray absorption
+      and zero lower incident intensity. Unit tests compare fluxes and gradients with the direct solver.
   src/exojax/rt/layeropacity.py:
     sha256: f66d17f6a8e418efed567c2a130f4a556735d885f040b009c65c1ca39bff99b8
     role: model
@@ -585,6 +590,10 @@ models:
   bindings:
   - path: src/exojax/rt/rtransfer.py
     symbol: rtrun_emis_pureabs_ibased
+  - path: src/exojax/rt/gray.py
+    symbol: emission_basis
+  - path: src/exojax/rt/gray.py
+    symbol: cloud_weights
   - path: src/exojax/rt/emis.py
     symbol: ArtEmisPure
   contracts:
