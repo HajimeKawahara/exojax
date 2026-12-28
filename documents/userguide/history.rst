@@ -8,7 +8,7 @@ ExoJAX 2.7.0 can solve for radiative-convective equilibrium (RCE) inside
 JAX-compiled retrievals. You can now combine molecular opacities by species
 name and trace a spectral measurement back to individual line strengths.
 
-Upgrading from 2.6.1
+Upgrading from 2.6.x
 ^^^^^^^^^^^^^^^^^^^^
 
 - **Rebuild saved PreMODIT coefficients** from the original line list if you
@@ -24,6 +24,9 @@ Upgrading from 2.6.1
   ``mieparams_vector_direct``, and ``mieparams_matrix_direct`` in place of the
   :doc:`removed PyMieScatt functions <mie>`. Existing grids remain readable.
   Regenerate them to use the new solver (#817).
+- **PyPI 2.6.0 users.** Update any RADIS pin below 0.16.1. You also gain
+  the optional PyExoCross reader and differentiable correlated-k gas mixing
+  introduced in `2.6.1 <https://github.com/HajimeKawahara/exojax/releases/tag/v2.6.1>`_.
 
 New capabilities
 ^^^^^^^^^^^^^^^^
