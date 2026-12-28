@@ -1,0 +1,43 @@
+name: Publish to PyPI
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release version without the v prefix (e.g. 2.7.0)
+        required: true
+        type: string
+      checksums_sha256:
+        description: SHA-256 of the verified SHA256SUMS release asset
+        required: true
+        type: string
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Download and verify the release distributions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          CHECKSUMS_SHA256: ${{ inputs.checksums_sha256 }}
+        shell: bash
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$CHECKSUMS_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          wheel="exojax-$VERSION-py3-none-any.whl"
+          sdist="exojax-$VERSION.tar.gz"
+          gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" \
+            --pattern "$wheel" --pattern "$sdist" --pattern SHA256SUMS
+          echo "$CHECKSUMS_SHA256  SHA256SUMS" | sha256sum --check
+          sha256sum "$wheel" "$sdist" | diff -u SHA256SUMS -
+          mkdir dist
+          mv "$wheel" "$sdist" dist/
+
+      - name: Publish the verified files to PyPI
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

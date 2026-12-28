@@ -1,6 +1,75 @@
 History
 ===============
 
+Version 2.7.0
+---------------
+
+ExoJAX 2.7.0 can solve for radiative-convective equilibrium (RCE) inside
+JAX-compiled retrievals. You can now combine molecular opacities by species
+name and trace a spectral measurement back to individual line strengths.
+
+Upgrading from 2.6.x
+^^^^^^^^^^^^^^^^^^^^
+
+- **Rebuild saved PreMODIT coefficients** from the original line list if you
+  used ``diffmode=1`` or ``diffmode=2``. Earlier versions assigned excess
+  strength to the lower energy bin in the derivative terms. This can change
+  spectra away from the weighting temperature. The correction leaves
+  ``diffmode=0`` unchanged (#858).
+- **Hydrogen lines.** Replace the removed ``AdbHydrogen`` with
+  ``AdbNist("H_I", nu_grid)`` and pass an explicit ``atomic_broadening``
+  callback to ``OpaDirect``. Line centers now use :doc:`NIST <nist>` level
+  energies (#836).
+- **Mie scattering.** ``miepython`` replaces PyMieScatt. Use ``mie_lognormal``,
+  ``mieparams_vector_direct``, and ``mieparams_matrix_direct`` in place of the
+  :doc:`removed PyMieScatt functions <mie>`. Existing grids remain readable.
+  Regenerate them to use the new solver (#817).
+- **PyPI 2.6.0 users.** Update any RADIS pin below 0.16.1. You also gain
+  the optional PyExoCross reader and differentiable correlated-k gas mixing
+  introduced in `2.6.1 <https://github.com/HajimeKawahara/exojax/releases/tag/v2.6.1>`_.
+
+New capabilities
+^^^^^^^^^^^^^^^^
+
+- **Atmospheric retrievals.** The :doc:`device RCE solver <rce>` supports
+  implicit derivatives and checks whether a converged solution has valid
+  gradients. Examples cover :doc:`equilibrium chemistry <rce_entropy>`,
+  synthetic retrievals, and WASP-18b emission (#819--#824, #826, #829--#831).
+- **PreMODIT.** Share prepared line shape densities (LBDs) as
+  :doc:`HDF5 files <lbd_hdf5>`. With ``retain_line_map=True``, one reverse
+  pass gives the sensitivity of a scalar observable to each log line
+  strength. A separate HDF5 LineMap can be read in blocks (#839, #859, #860).
+- **Molecular mixtures.** ``build_premodit`` and ``layer_optical_depth_multi``
+  match :doc:`molecules and abundances by name <../tutorials/multimol>` on a
+  shared grid. ``MultiMol.multiopa_premodit`` and ``MultiMol.store_single_opa``
+  are deprecated (#825).
+- **Line profiles.** Added :doc:`Allard Na-H2 and K-He wings <alkali>`,
+  ExoAtom sub-Voigt profiles, and direct LTE line mixing for selected
+  transitions. Use individual atomic profiles to compute extinction and
+  emissivity for prescribed populations (#812--#815, #836, #856).
+- **Spectral diagnostics.** Estimate parameter uncertainties and degeneracies
+  with :doc:`spectral sensitivity analysis <../tutorials/spectral_sensitivity>`.
+  Install ``exojax[orthramp]`` to rank candidate absorbers and select
+  wavelength windows (#816, #849, #853, #854, #857).
+- **Radiative transfer.** Trace ordered :doc:`paths through spherical shells
+  <rtransfer_transmission>` and :doc:`reuse pure-absorption emission
+  <rtransfer_ibased_pure>` across gray cloud profiles (#862, #863).
+
+Other changes
+^^^^^^^^^^^^^
+
+- Fixed odd-length FFT convolution and improved performance for PreMODIT
+  stitching, variable-width Gaussian sampling, spectral convolution, and
+  collision-induced absorption interpolation (#841--#845).
+- Fixed Vaex loading for ExoMol and Hargreaves data and preserved RADIS
+  wavenumber metadata in the WASP-18b line cache (#828, #846, #847).
+- Added optional MCEG model records and comparison tests (#840, #848).
+- The WASP-39b transmission examples moved to
+  `exojax-examples <https://github.com/HajimeKawahara/exojax-examples/tree/main/transmission/wasp39b>`_
+  (#851).
+
+`Full changelog for 2.7.0 <https://github.com/HajimeKawahara/exojax/compare/v2.6.1...v2.7.0>`_
+
 Version 2.6.1
 ---------------
 
