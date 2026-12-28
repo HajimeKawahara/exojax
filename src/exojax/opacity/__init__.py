@@ -16,10 +16,13 @@ from typing import Final
 # Mapping: public name  →  "module.path:attribute"
 # --------------------------------------------------------------------
 _ALIAS: Final[dict[str, str]] = {
+    "build_premodit": "exojax.opacity.multimol:build_premodit",
+    "validate_opacity_grids": "exojax.opacity.multimol:validate_opacity_grids",
     "OpaPremodit": "exojax.opacity.premodit.api:OpaPremodit",
     "OpaDiffgrid": "exojax.opacity.diffgrid.api:OpaDiffgrid",
     "OpaDirect":   "exojax.opacity.lpf.api:OpaDirect",
     "OpaAlkali":   "exojax.opacity.alkali:OpaAlkali",
+    "OpaAlkaliTable": "exojax.opacity.allard:OpaAlkaliTable",
     "OpaModit":    "exojax.opacity.modit.api:OpaModit",
     "OpaCKD":      "exojax.opacity.ckd.api:OpaCKD",
     "OpaCIA": "exojax.opacity.opacont:OpaCIA",
@@ -27,6 +30,11 @@ _ALIAS: Final[dict[str, str]] = {
     "OpaHminus": "exojax.opacity.opacont:OpaHminus",
     "OpaMie": "exojax.opacity.opacont:OpaMie", 
     "saveopa": "exojax.opacity.io.ioopa:saveopa",
+    "save_lbd": "exojax.opacity.premodit.lbd_io:save_lbd",
+    "load_lbd": "exojax.opacity.premodit.lbd_io:load_lbd",
+    "save_line_map": "exojax.opacity.premodit.lbd_io:save_line_map",
+    "lbd_log_strength_vjp_from_file": "exojax.opacity.premodit.lbd:lbd_log_strength_vjp_from_file",
+    "collect_lbd_metadata": "exojax.opacity.premodit.lbd_io:collect_lbd_metadata",
 }
 
 __all__ = list(_ALIAS)          # tab completion & help()

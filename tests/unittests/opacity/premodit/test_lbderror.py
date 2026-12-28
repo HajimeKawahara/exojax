@@ -10,6 +10,7 @@ from exojax.opacity.premodit.lbderror import single_tilde_line_strength_zeroth
 from exojax.opacity.premodit.lbderror import single_tilde_line_strength_first
 from exojax.opacity.premodit.lbderror import worst_tilde_line_strength_first
 from exojax.opacity.premodit.lbderror import optimal_params
+from exojax.opacity.premodit.premodit import generate_lbd
 
 
 
@@ -111,6 +112,39 @@ def test_weight_points_dE():
     assert w2e == pytest.approx(w2)
     assert d1e == pytest.approx(d1)
     assert d2e == pytest.approx(d2)
+
+
+@pytest.mark.parametrize("diffmode", [0, 1, 2])
+@pytest.mark.parametrize("widths", [[0.2], [0.1, 0.3]], ids=["single", "multi"])
+@pytest.mark.parametrize("Twt", [300.0, 800.0])
+def test_deposited_energy_weights(diffmode, widths, Twt):
+    """Compare both energy bins to independent derivatives in inverse temperature."""
+    Tref, dE, p = 500.0, 300.0, 1.0 / 3.0
+    strength = 1.e-22
+    coeff, _ = generate_lbd(
+        line_strength_ref=np.array([strength]),
+        nu_lines=np.array([1000.5]),
+        nu_grid=np.array([1000.0, 1001.0]),
+        ngamma_ref=np.array([0.2]),
+        ngamma_ref_grid=np.array(widths),
+        n_Texp=np.array([0.2]),
+        n_Texp_grid=np.array(widths),
+        elower=np.array([p * dE]),
+        elower_grid=np.array([0.0, dE]),
+        Twt=Twt,
+        Tref=Tref,
+        diffmode=diffmode,
+    )
+    w1, w2 = weight_point1_dE, weight_point2_dE
+    for order, plane in enumerate(coeff):
+        if order == 0:
+            plane = np.exp(plane)
+        else:
+            w1, w2 = grad(w1), grad(w2)
+        # Sum over frequency and broadening to isolate the two energy weights.
+        expected = [w(1.0 / Twt, 1.0 / Tref, dE, p) for w in (w1, w2)]
+        np.testing.assert_allclose(plane.sum(axis=(0, 1)) / strength, expected, rtol=1.e-9)
+
 
 def test_worst_tilde_line_strength_first():
     Tref = 500.

@@ -1,0 +1,14 @@
+{
+  "format": "planetlib.imports.v1",
+  "imports": [
+    {
+      "path": "catalog/spectroscopy/line_mixing.yaml",
+      "sha256": "61e7c6e9f3dba48541bb193f6096e29164620a94a6d45645f81e8cdc74770eac",
+      "model": {
+        "id": "planetlib.spectroscopy.line_mixing.model",
+        "revision": "1",
+        "sha256": "6f08a1c89da55bf101e9b302488a390a7a535b45a7dabd04cd42679ab9ac3b9d"
+      }
+    }
+  ]
+}

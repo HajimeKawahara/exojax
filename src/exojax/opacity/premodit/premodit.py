@@ -1316,6 +1316,8 @@ def generate_lbd(
     Twt,
     Tref=Tref_original,
     diffmode=0,
+    *,
+    _line_map=None,
 ):
     """generate log-biased line shape density (LBD)
 
@@ -1378,9 +1380,25 @@ def generate_lbd(
     coeff_elower, index_elower = lbd_coefficients(
         elower, elower_grid, Tref, Twt, diffmode
     )
+    if _line_map is not None:
+        strength = np.asarray(line_strength_ref, dtype=np.float64)
+        if not np.isfinite(strength).all() or np.any(strength <= 0):
+            raise ValueError("Retained line strengths must be finite and positive.")
+        _line_map.update(
+            strength=strength,
+            nu_index=index_nu,
+            nu_fraction=cont_nu,
+            energy_index=index_elower,
+            energy_weights=tuple(np.asarray(w) for w in coeff_elower[: diffmode + 1]),
+            broadening=None if single_broadening else (
+                uidx_bp, multi_cont_lines, neighbor_uidx
+            ),
+        )
 
     lbd_coeff = []
     for idiff in range(diffmode + 1):
+        # The energy weights sum to one, so their derivatives sum to zero.
+        sumz = 1.0 if idiff == 0 else 0.0
         lbd_diff = np.zeros(
             (Ng_nu_plus_one, Ng_broadpar, Ng_elower_plus_one), dtype=np.float64
         )
@@ -1395,6 +1413,7 @@ def generate_lbd(
                 0,
                 coeff_elower[idiff],
                 index_elower,
+                sumz=sumz,
             )
         else:
             lbd_diff = npadd3D_multi_index(
@@ -1407,8 +1426,14 @@ def generate_lbd(
                 uidx_bp,
                 multi_cont_lines,
                 neighbor_uidx,
-                sumz=1.0,
+                sumz=sumz,
             )
+        if _line_map is not None:
+            if not (np.isfinite(lbd_diff.min()) and np.isfinite(lbd_diff.max())):
+                raise ValueError("Nonfinite line deposit in the retained LBD.")
+            # convert_to_jnplog currently maps both zero and one to -inf.
+            if idiff == 0 and np.any(lbd_diff[:-1, :, :-1] == 1.0):
+                raise ValueError("Unit density is ambiguous in the stored log LBD.")
         if idiff == 0:
             lbd_diff = convert_to_jnplog(lbd_diff)
         else:

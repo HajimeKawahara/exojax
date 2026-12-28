@@ -20,10 +20,15 @@ import numpy as np
 from jax import vmap
 
 from exojax.opacity.base import OpaCont
-from exojax.database.core.abscoeff import interp_logacia_matrix
-from exojax.database.core.abscoeff import interp_logacia_vector
+from exojax.database.core.abscoeff import (
+    _digitize_logacia_matrix,
+    _digitize_logacia_vector,
+    _interp_logacia_matrix,
+    _interp_logacia_vector,
+    _interpolation_indices_and_weights,
+)
 from exojax.database.hminus import log_hminus_continuum
-from exojax.database.mie import mie_lognormal_pymiescatt
+from exojax.database.mie import mie_lognormal
 from exojax.opacity.rayleigh import xsvector_rayleigh_gas
 
 logger = logging.getLogger(__name__)
@@ -36,6 +41,8 @@ class OpaCIA(OpaCont):
     
     Computes continuum opacity from molecular collisions such as H2-H2, H2-He,
     N2-N2, etc. Uses pre-computed CIA databases from HITRAN or other sources.
+    Wavenumber lookup uses the JAX precision selected at initialization. Create
+    a new calculator when changing either grid, precision or interpolation method.
     
     Attributes:
         method: Always "cia" for this calculator
@@ -75,6 +82,12 @@ class OpaCIA(OpaCont):
         self.nu_grid = nu_grid
         self.cdb = cdb
         self.wavenumber_interpolation = wavenumber_interpolation
+        if wavenumber_interpolation == "interp":
+            self._wavenumber_lookup = _interpolation_indices_and_weights(
+                nu_grid, cdb.nucia
+            )
+        else:
+            self._wavenumber_lookup = jnp.digitize(nu_grid, cdb.nucia)
         self.ready = True
 
     def logacia_vector(self, T: float) -> jnp.ndarray:
@@ -86,13 +99,17 @@ class OpaCIA(OpaCont):
         Returns:
             Logarithm of absorption coefficient [Nnus] at T in units of cm⁵
         """
-        return interp_logacia_vector(
+        if self.wavenumber_interpolation == "interp":
+            interpolate = _interp_logacia_vector
+        else:
+            interpolate = _digitize_logacia_vector
+        return interpolate(
             T,
             self.nu_grid,
             self.cdb.nucia,
             self.cdb.tcia,
             self.cdb.logac,
-            self.wavenumber_interpolation,
+            self._wavenumber_lookup,
         )
 
     def logacia_matrix(
@@ -107,13 +124,17 @@ class OpaCIA(OpaCont):
         Returns:
             Logarithm of absorption coefficient [Nlayer, Nnus] in units of cm⁵
         """
-        return interp_logacia_matrix(
+        if self.wavenumber_interpolation == "interp":
+            interpolate = _interp_logacia_matrix
+        else:
+            interpolate = _digitize_logacia_matrix
+        return interpolate(
             temperatures,
             self.nu_grid,
             self.cdb.nucia,
             self.cdb.tcia,
             self.cdb.logac,
-            self.wavenumber_interpolation,
+            self._wavenumber_lookup,
         )
 
 
@@ -260,7 +281,7 @@ class OpaMie(OpaCont):
     """Opacity Calculator for Mie Scattering from Aerosols and Clouds.
     
     Computes Mie scattering parameters for spherical particles using
-    pre-computed grids or direct PyMieScatt calculations. Handles
+    pre-computed grids or direct miepython calculations. Handles
     lognormal size distributions of condensate particles.
     
     Attributes:
@@ -359,12 +380,12 @@ class OpaMie(OpaCont):
         f = vmap(self.mieparams_vector, (0, 0), 0)
         return f(rg_layer, sigmag_layer)
 
-    def mieparams_vector_direct_from_pymiescatt(
+    def mieparams_vector_direct(
         self, 
         rg: float, 
         sigmag: float
     ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """Compute Mie parameters directly from PyMieScatt (slow but accurate).
+        """Compute Mie parameters directly with miepython.
 
         Args:
             rg: Geometric mean radius in lognormal distribution (cm)
@@ -377,9 +398,9 @@ class OpaMie(OpaCont):
                 - asymmetric_factor: Mean asymmetry parameter g
 
         Notes:
-            Direct PyMieScatt calculation - no pre-computed grid needed.
+            Direct miepython calculation - no pre-computed grid needed.
             Slower than grid interpolation but more flexible for arbitrary parameters.
-            Progress bar shows calculation status.
+            This calculation is not differentiable with JAX.
         """
         from tqdm import tqdm
 
@@ -416,7 +437,7 @@ class OpaMie(OpaCont):
         rg_nm = rg * cm2nm
         rgrid = auto_rgrid(rg_nm, sigmag)
         for ind_m, m in enumerate(tqdm(refraction_index_restricted)):
-            coeff = mie_lognormal_pymiescatt(
+            coeff = mie_lognormal(
                 m,
                 refraction_index_wavelength_nm_restricted[ind_m],
                 sigmag,
@@ -442,12 +463,12 @@ class OpaMie(OpaCont):
 
         return sigma_extinction, sigma_scattering, asymmetric_factor
 
-    def mieparams_matrix_direct_from_pymiescatt(
+    def mieparams_matrix_direct(
         self, 
         rg_layer: Union[np.ndarray, jnp.ndarray], 
         sigmag_layer: Union[np.ndarray, jnp.ndarray]
     ) -> Tuple[jnp.ndarray, jnp.ndarray, jnp.ndarray]:
-        """Compute Mie parameters matrix directly from PyMieScatt (slow).
+        """Compute Mie parameters matrix directly with miepython.
         
         Args:
             rg_layer: Geometric mean radius for each layer (cm) [Nlayer]
@@ -460,7 +481,7 @@ class OpaMie(OpaCont):
                 - asymmetric_factor: Asymmetry parameter matrix [Nlayer, Nnu]
 
         Notes:
-            Evaluates each layer sequentially because PyMieScatt uses NumPy.
+            Evaluates each layer sequentially because miepython uses NumPy.
             Slower than grid interpolation but avoids pre-computation requirements.
         """
 
@@ -470,7 +491,7 @@ class OpaMie(OpaCont):
             raise ValueError("rg_layer and sigmag_layer must have the same length")
 
         mieparams = [
-            self.mieparams_vector_direct_from_pymiescatt(rg, sigmag)
+            self.mieparams_vector_direct(rg, sigmag)
             for rg, sigmag in zip(rg_layer, sigmag_layer)
         ]
         sigma_extinction, sigma_scattering, asymmetric_factor = zip(*mieparams)

@@ -2,6 +2,7 @@
 
 import jax.numpy as jnp
 from jax import custom_jvp, jit, vmap
+from jax.lax import optimization_barrier
 
 
 @custom_jvp
@@ -70,11 +71,12 @@ def _mix_logacia_jvp(primals, tangents):
     return result, tangent
 
 
-def _interp_logacia_in_coefficient_space(x, xp, logac):
-    """Linearly interpolate coefficients stored as log10 values."""
-
+@jit
+def _interpolation_indices_and_weights(x, xp):
+    """Locate fixed interpolation points, including endpoint clamping."""
     if xp.shape[0] == 1:
-        return jnp.broadcast_to(logac[0], jnp.shape(x))
+        indices = jnp.zeros(jnp.shape(x), dtype=jnp.int32)
+        return indices, indices, jnp.zeros_like(x)
 
     upper = jnp.clip(jnp.searchsorted(xp, x, side="right"), 1, xp.size - 1)
     lower = upper - 1
@@ -82,11 +84,23 @@ def _interp_logacia_in_coefficient_space(x, xp, logac):
     weight = jnp.where(
         x < xp[0], 0.0, jnp.where(x > xp[-1], 1.0, raw_weight)
     )
+    return lower, upper, weight
+
+
+def _interp_logacia_in_coefficient_space(x, xp, logac, grid_weights=None):
+    """Linearly interpolate coefficients stored as log10 values."""
+
+    if xp.shape[0] == 1:
+        return jnp.broadcast_to(logac[0], jnp.shape(x))
+
+    if grid_weights is None:
+        grid_weights = _interpolation_indices_and_weights(x, xp)
+    lower, upper, weight = grid_weights
     return _mix_logacia(logac[lower], logac[upper], weight)
 
 
 @jit
-def _interp_logacia_matrix(Tarr, nu_grid, nucia, tcia, logac):
+def _interp_logacia_matrix(Tarr, nu_grid, nucia, tcia, logac, grid_weights=None):
     """Interpolate linear CIA coefficients and return their logarithms."""
 
     def interpolate_temperature(temperature):
@@ -98,12 +112,12 @@ def _interp_logacia_matrix(Tarr, nu_grid, nucia, tcia, logac):
     logac_at_temperature = vmap(interpolate_temperature)(Tarr)
     return vmap(
         _interp_logacia_in_coefficient_space,
-        in_axes=(None, None, 0),
-    )(nu_grid, nucia, logac_at_temperature)
+        in_axes=(None, None, 0, None),
+    )(nu_grid, nucia, logac_at_temperature, grid_weights)
 
 
 @jit
-def _digitize_logacia_matrix(Tarr, nu_grid, nucia, tcia, logac):
+def _digitize_logacia_matrix(Tarr, nu_grid, nucia, tcia, logac, inus=None):
     """Apply the legacy log-temperature and wavenumber-bin interpolation."""
 
     def fcia(x, i):
@@ -111,7 +125,8 @@ def _digitize_logacia_matrix(Tarr, nu_grid, nucia, tcia, logac):
 
     vfcia = vmap(fcia, (None, 0), 0)
     mfcia = vmap(vfcia, (0, None), 0)
-    inus = jnp.digitize(nu_grid, nucia)
+    if inus is None:
+        inus = jnp.digitize(nu_grid, nucia)
     return mfcia(Tarr, inus)
 
 
@@ -155,23 +170,27 @@ def interp_logacia_matrix(
 
 
 @jit
-def _interp_logacia_vector(T, nu_grid, nucia, tcia, logac):
+def _interp_logacia_vector(T, nu_grid, nucia, tcia, logac, grid_weights=None):
     """Interpolate one linear CIA coefficient vector in log representation."""
 
+    if grid_weights is not None:
+        # Avoid constant specialization that serializes the CPU vector kernel.
+        grid_weights = optimization_barrier(grid_weights)
     return _interp_logacia_matrix(
-        jnp.atleast_1d(T), nu_grid, nucia, tcia, logac
+        jnp.atleast_1d(T), nu_grid, nucia, tcia, logac, grid_weights
     )[0]
 
 
 @jit
-def _digitize_logacia_vector(T, nu_grid, nucia, tcia, logac):
+def _digitize_logacia_vector(T, nu_grid, nucia, tcia, logac, inus=None):
     """Apply the legacy interpolation to one CIA coefficient vector."""
 
     def fcia(x, i):
         return jnp.interp(x, tcia, logac[:, i])
 
     vfcia = vmap(fcia, (None, 0), 0)
-    inus = jnp.digitize(nu_grid, nucia)
+    if inus is None:
+        inus = jnp.digitize(nu_grid, nucia)
     return vfcia(T, inus)
 
 

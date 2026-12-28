@@ -181,6 +181,8 @@ def init_premodit(
     single_broadening: bool = False,
     single_broadening_parameters: Optional[List[Optional[float]]] = None,
     warning: bool = False,
+    *,
+    _line_map=None,
 ) -> Tuple[
     jnp.ndarray,  # lbd_coeff
     jnp.ndarray,  # multi_index_uniqgrid
@@ -281,7 +283,9 @@ def init_premodit(
         len(n_Texp_grid),
     )
     wavmask = (nu_lines >= nu_grid[0]) * (nu_lines <= nu_grid[-1])  # Issue 341
-    
+    if _line_map is not None:
+        _line_map.update(size=len(nu_lines), rows=np.flatnonzero(wavmask))
+
     lbd_coeff, multi_index_uniqgrid = generate_lbd(
         line_strength_ref[wavmask],
         nu_lines[wavmask],
@@ -295,6 +299,7 @@ def init_premodit(
         Twt,
         Tref=Tref,
         diffmode=diffmode,
+        _line_map=_line_map,
     )
     pmarray = np.ones(len(nu_grid) + 1)
     pmarray[1::2] = pmarray[1::2] * -1.0

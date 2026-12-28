@@ -91,14 +91,32 @@ def npadd3D_direct1D(a,
         lineshape density a(nx,ny,nz)
 
     Note:
-        sumx or sumz gives a sum of contribution at point 1 and point 2. 
-        For the zeroth coeeficient, it should be 1.0
-        while it should be 0.0 for the first coefficient.
+        For PreMODIT, sumz is 1 for energy weights and 0 for their
+        derivatives. The frequency weights still sum to 1.
 
     """
 
     conjugate_cx = sumx - cx
     conjugate_cz = sumz - cz
+
+    # Flatten only the common native-index, float64 case. Preserve the four
+    # passes and line order exactly; regrouping sums would change roundoff.
+    if (type(a) is np.ndarray and a.ndim == 3 and a.dtype == np.float64
+            and a.flags.c_contiguous
+            and all(isinstance(i, np.ndarray) and i.dtype == np.dtype(np.intp)
+                    and i.ndim == 1 and i.shape == ix.shape
+                    and not np.may_share_memory(a, i) for i in (ix, direct_iy, iz))
+            and ix.size and min(ix.min(), direct_iy.min(), iz.min()) >= 0
+            and ix.max() < a.shape[0] - 1 and direct_iy.max() < a.shape[1]
+            and iz.max() < a.shape[2] - 1):
+        index = (ix * a.shape[1] + direct_iy) * a.shape[2] + iz
+        stride = a.shape[1] * a.shape[2]
+        flat = a.reshape(-1)
+        np.add.at(flat, index, w * conjugate_cx * direct_cy * conjugate_cz)
+        np.add.at(flat, index + stride, w * cx * direct_cy * conjugate_cz)
+        np.add.at(flat, index + 1, w * conjugate_cx * direct_cy * cz)
+        np.add.at(flat, index + stride + 1, w * cx * direct_cy * cz)
+        return a
 
     np.add.at(a, (ix, direct_iy, iz),
               w * conjugate_cx * direct_cy * conjugate_cz)
@@ -106,6 +124,15 @@ def npadd3D_direct1D(a,
     np.add.at(a, (ix, direct_iy, iz + 1), w * conjugate_cx * direct_cy * cz)
     np.add.at(a, (ix + 1, direct_iy, iz + 1), w * cx * direct_cy * cz)
     return a
+
+
+def _broadening_neighbors(uidx, fractions, neighbors):
+    """Yield the four broadening bins and their weights in scatter order."""
+    lower = 1.0 - fractions
+    yield uidx, np.prod(lower, axis=1)
+    yield neighbors[uidx, 0], fractions[:, 0] * lower[:, 1]
+    yield neighbors[uidx, 1], lower[:, 0] * fractions[:, 1]
+    yield neighbors[uidx, 2], np.prod(fractions, axis=1)
 
 
 def npadd3D_multi_index(a,
@@ -134,38 +161,16 @@ def npadd3D_multi_index(a,
         lineshape density a(nx,ny,nz)
 
     Note:
-        sumx or sumz gives a sum of contribution at point 1 and point 2. 
-        For the zeroth coeeficient, it should be 1.0
-        while it should be 0.0 for the first coefficient.
+        For PreMODIT, sumz is 1 for energy weights and 0 for their
+        derivatives. The frequency weights still sum to 1.
 
 
     """
-    conjugate_multi_cont_lines = 1.0 - multi_cont_lines
+    bins = _broadening_neighbors(uidx, multi_cont_lines, neighbor_uidx)
+    for step, (iy, cy) in enumerate(bins):
+        print_progress(step, 4, "Making LSD:")
+        a = npadd3D_direct1D(a, w, cx, ix, cy, iy, cz, iz, sumz=sumz)
 
-    print_progress(0, 4, "Making LSD:")
-    # index position
-    direct_iy = uidx
-    direct_cy = np.prod(conjugate_multi_cont_lines, axis=1)
-    a = npadd3D_direct1D(a, w, cx, ix, direct_cy, direct_iy, cz, iz)
-
-    print_progress(1, 4, "Making LSD:")
-    # index position + (1, 0)
-    direct_iy = neighbor_uidx[uidx, 0]
-    direct_cy = multi_cont_lines[:, 0] * conjugate_multi_cont_lines[:, 1]
-    a = npadd3D_direct1D(a, w, cx, ix, direct_cy, direct_iy, cz, iz)
-
-    print_progress(2, 4, "Making LSD:")
-    # index position + (0, 1)
-    direct_iy = neighbor_uidx[uidx, 1]
-    direct_cy = conjugate_multi_cont_lines[:, 0] * multi_cont_lines[:, 1]
-    a = npadd3D_direct1D(a, w, cx, ix, direct_cy, direct_iy, cz, iz)
-
-    print_progress(3, 4, "Making LSD:")
-    # index position + (1, 1)
-    direct_iy = neighbor_uidx[uidx, 2]
-    direct_cy = np.prod(multi_cont_lines, axis=1)
-    a = npadd3D_direct1D(a, w, cx, ix, direct_cy, direct_iy, cz, iz)
-    
     print_progress(4, 4, "Making LSD:")
     
     return a

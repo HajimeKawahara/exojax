@@ -139,7 +139,8 @@ class MdbHargreaves:
         """Activate the Hargreaves database with an existing ExoMol database.
         Args:
             mdb_exomol (MdbExomol): An existing ExoMol database to extend
-            extend (bool): If True, extend the existing database with Hargreaves data
+            extend (bool): If True, extend the existing database with Hargreaves data.
+                Vaex data is materialized as a pandas DataFrame for concatenation.
         Returns:
             MdbExomol: A new ExoMol database with Hargreaves data activated
         """
@@ -147,7 +148,10 @@ class MdbHargreaves:
             # MoLLIST (ExoMol) + Hargreaves
             if not hasattr(mdb_exomol, "df"):
                 raise ValueError("The mdb_exomol must have a df attribute. Do not activate MdbExomol.")
-            df_activate = pd.concat([mdb_exomol.df, self.df], ignore_index=True)
+            df_exomol = mdb_exomol.df
+            if not isinstance(df_exomol, pd.DataFrame):
+                df_exomol = df_exomol.to_pandas_df()
+            df_activate = pd.concat([df_exomol, self.df], ignore_index=True)
             df_activate = df_activate.sort_values(by=["nu_lines"])  # sort by nu_lines
         else:
             # Hargreaves only

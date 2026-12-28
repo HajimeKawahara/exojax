@@ -61,6 +61,55 @@ In the case of ibased, the number of streams (
     F0 = art.run(dtau, Tarr) # computes spectrum
 
 
+Reusing gas emission across gray cloud profiles
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+When only gray cloud absorption changes between columns, compute the
+gas emission basis once. Use the same layers, gas optical depths, sources
+and rays for every column. This assumes pure absorption, a common source
+for gas and cloud within each isothermal layer, and no light from below.
+
+For each ray, ``emission_basis`` gives the flux with an opaque cloud at
+each successive layer, followed by the clear flux. The rows include the
+angular quadrature factor. If the cloud transmission above a layer is
+:math:`C_i`, its weight is :math:`C_i (1 - e^{-\Delta\tau_{i,\rm gray}/\mu})`.
+The clear weight is the remaining transmission through all clouds.
+The weights sum to one per ray and apply at every wavenumber.
+
+This example varies the top cloud in a three-layer atmosphere. Supply
+vertical optical depth increments from the top down.
+
+.. code-block:: python
+
+    import jax
+    import jax.numpy as jnp
+    import numpy as np
+    from exojax.rt.gray import cloud_weights, emission_basis
+    from exojax.rt.planck import piBarr
+    from exojax.rt.rtransfer import (
+        initialize_gaussian_quadrature, rtrun_emis_pureabs_ibased,
+    )
+
+    mus, w = initialize_gaussian_quadrature(nstream=8)
+    nu = jnp.array([2000., 2100., 2270.])  # cm^-1
+    source = piBarr(jnp.array([800., 1200., 1600.]), nu)
+    gas = jnp.array([[0.04, 1.44, 0.81], [0.3, 0.9, 0.63], [5., 5., 5.]])
+    clouds = jnp.array([[0., 0., 0.], [0.35, 0., 0.], [2., 0., 0.]])
+
+    basis = emission_basis(gas, source, mus, w)
+    flux = cloud_weights(clouds, mus) @ basis  # (columns, wavenumbers)
+
+    def direct(c):
+        return rtrun_emis_pureabs_ibased(gas + c[:, None], source, mus, w)
+
+    np.testing.assert_allclose(flux, jax.vmap(direct)(clouds), rtol=2e-6)
+
+Reuse ``basis`` when updating ``clouds``. If you fit temperature or gas
+opacity, build the basis inside the differentiated function so gradients
+reach those parameters. For a single column, the direct solver avoids
+storing a basis of shape ``(rays * (layers + 1), wavenumbers)``.
+
+
 Layer-wise computation ``OpartEmisPure``
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

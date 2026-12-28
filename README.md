@@ -1,7 +1,6 @@
 # ExoJAX
  [![License](https://img.shields.io/github/license/HajimeKawahara/exojax)](https://github.com/HajimeKawahara/exojax/blob/develop/LICENSE)
  [![Docs](https://img.shields.io/badge/docs-exojax-brightgreen)](http://secondearths.sakura.ne.jp/exojax/)
- [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/HajimeKawahara/exojax)
  [![paper](https://img.shields.io/badge/paper-ApJS_258_31_(2022)-orange)](https://iopscience.iop.org/article/10.3847/1538-4365/ac3b4d) 
  [![paper](https://img.shields.io/badge/paper-ApJ_985_263_(2025)-red)](https://iopscience.iop.org/article/10.3847/1538-4357/adcba2)
 
@@ -21,6 +20,17 @@ In short, ExoJAX allows you to do gradient based optimizations, HMC-NUTS, and SV
 - Atmospheric Microphysics (`exojax.atm`) : amp (clouds etc)
 
 </details>
+
+The optional [MCEG model records](mceg/README.md) describe the scientific model
+inventory, shared Planetlib definitions, implementation conventions and scoped
+evidence. Their inspection and comparison tests are separate from numerical
+runtime dependencies and ordinary package development.
+
+The [Luhman 16B example](examples/luh16_orthramp.md) uses
+[OrthRAMP](https://github.com/HajimeKawahara/orthramp), now a separate
+package, to rank candidate absorbers. See the
+[installation instructions](examples/luh16_orthramp.md#install-orthramp)
+to run the example or use the existing ExoJAX OrthRAMP functions.
 
 ## License
 

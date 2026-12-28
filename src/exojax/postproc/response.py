@@ -172,14 +172,30 @@ def ipgauss_variable_sampling(nusd, nus, spectrum, beta_variable, RV):
         response-applied spectrum (F)
     """
 
+    dtype = jnp.result_type(nusd, nus, beta_variable)
+    nusd, nus, beta_variable = (
+        jnp.asarray(value, dtype=dtype) for value in (nusd, nus, beta_variable)
+    )
+    nu_ref = nus[len(nus) // 2]
+
+    def log_coordinate(nu):
+        # Keep nearby coordinates accurate in float32. For distant points,
+        # avoid rounding (nu - nu_ref) / nu_ref to -1 before taking log1p.
+        nearby = jnp.abs(nu - nu_ref) < 0.5 * nu_ref
+        offset = jnp.where(nearby, nu - nu_ref, 0.0) / nu_ref
+        return jnp.where(
+            nearby, jnp.log1p(offset), jnp.log(nu) - jnp.log(nu_ref)
+        )
+
+    log_nus = log_coordinate(nus)
+    log_nusd = log_coordinate(nusd)
+
     def convolve_ipgauss_scan(carry, arr):
-        nusd_each = arr[0]
-        beta_each = arr[1]
-        dvgrid = c * jnp.log(nusd_each / nus)
+        log_nusd_each, beta_each = arr
+        dvgrid = c * (log_nusd_each - log_nus)
         kernel = jnp.exp(-((dvgrid + RV) ** 2) / (2.0 * beta_each**2))
         kernel = kernel / jnp.sum(kernel)
         return carry, kernel @ spectrum
 
-    mat = jnp.vstack([nusd, beta_variable]).T
-    _, F_convolved = scan(convolve_ipgauss_scan, 0, mat)
+    _, F_convolved = scan(convolve_ipgauss_scan, 0, (log_nusd, beta_variable))
     return F_convolved

@@ -70,6 +70,41 @@ pressure-grid and surface-connection contract.
 as a tutorial. 
 
 
+Ordered paths through spherical shells
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+For pure absorption the total distance in each layer suffices. For emission
+the order matters. Light emitted on the far side travels through more gas
+before reaching the observer. Use ``spherical_shell_paths`` to keep each visit.
+
+.. figure:: ../figures/spherical_shell_paths.svg
+   :alt: The upper ray crosses four segments of lengths 11, 5, 5 and 11. The lower ray starts at the core and crosses lengths 3 and 7.
+
+   Read from left to right. The numbers give distances in the same units
+   as the radii. The observer is on the right.
+
+.. code-block:: python
+
+    import jax.numpy as jnp
+    from exojax.rt import spherical_shell_paths
+
+    paths = spherical_shell_paths(jnp.array([20., 13., 10.]), jnp.array([12., 0.]))
+    print(paths.layer)      # [0 1 1 0]
+    print(paths.length)     # [[11.  5.  5. 11.]
+                            #  [ 0.  0.  3.  7.]]
+    print(paths.hits_core)  # [False  True]
+
+Give the shell edges from outside in. At impact parameter :math:`b`, each
+edge contributes :math:`z_i = \sqrt{\max(R_i^2-b^2, 0)}`. For the upper ray
+these distances from closest approach are 16, 5 and 0. Taking differences
+gives 11 and 5 on the way in. Reverse the order on the way out.
+
+The innermost radius sets the opaque core. A core hit hides the far half.
+A tangent keeps both halves. Zero lengths mark missed or hidden segments
+so every ray has the same array shape. Use geometry derivatives only away
+from tangencies.
+
+
 Real Example
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

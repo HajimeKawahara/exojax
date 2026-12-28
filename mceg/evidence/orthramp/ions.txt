@@ -1,0 +1,75 @@
+OrthRAMP | Luhman 16B | positive atomic ions | 2026-12-19
+
+Reused the 3989 CRIRES pixels, 101 layers, T(P), grid, errors, JAX CPU
+float64 setup and external caches of scan.txt. All 11 layer input array
+digests matched. The shared algorithm and observations are pinned to
+ExoJAX f6d2da3512c33d7102d1940e33bf79d059d41ca4. The supplementary local
+scripts refitted the baseline with HF (chi2 20447.620384) and the direct
+HITRAN NH3 model (chi2 17624.150916) before testing additional absorption.
+
+VALD observed node, vacuum Angstrom, atomic ions only
+https://vald.astro.uu.se/vamdc-obs/tap/sync
+VSS2 SELECT ALL WHERE RadTransWavelength > 22870 AND RadTransWavelength < 23465 AND IonCharge > 0 AND AtomNuclearCharge > 0
+XSAMS SHA-256 91cb56bf38153bf8bd3ff92873fbcc657d13de030f93e9c8f1a614add455a079
+SHA-256 of row-major (vacuum wavelength, lower cm^-1, log gf), little-endian float64
+e67e878cc076360e9738fc7b067e5b6116032e49150a96f472c56caaa408c127
+Charge           +1     +2     +3     +4     +5
+Ion species      23     15      4      2      2
+Transitions    1463    150     18      2      9
+The 1642 lines span 28 elements. After applying RV = +25.51294 km/s, 1365
+lie within 2.1 Angstrom of an accepted pixel. The synthesis retains all
+wings. ion_matches.csv gives the nearest lines to seven residual peaks.
+The Fe II line near 23056.867 Angstrom lies only 0.0255 Angstrom away
+but has lower energy 13.70 eV. The fit uses all 461 Fe II lines.
+
+Compute direct Voigt profiles using thermal widths, no line shifts and
+a common Lorentz HWHM of 0.06 cm^-1 times (P/atm) sqrt(296 K/T).
+Use the integrated strength pi*r_e*gf exp(-hcE/kT) (1-exp(-hc*nu/kT))/Q
+with E and nu in cm^-1. Interpolate Barklem and Collet partition functions
+(BC16) for all 38 singly and doubly ionized species. Use Q=1 as a generous
+excitation estimate for the other eight. Sum the very weak N VI layer
+responses with log scaling. Tiny linear gains can round to zero.
+
+Each trial applies OrthRAMP to one response. In ion_scores.csv the main
+gains are predicted chi2 reductions before and after NH3. Allow zero to
+one solar inventory of the element in that single ion stage at every
+layer, using the same mass scale as scan.txt. For projected score S
+and information q, evaluate 2*a*S - q*a^2 at the constrained optimum.
+The calibrated column also projects out the detector terms in scan.txt.
+Free gains have no upper cap. Required abundances are log10 multiples of
+the solar inventory at that free optimum, blank at zero. Peak flux columns
+are log10 maximum absolute changes in normalized flux at one solar inventory
+from the linear response. Treat the large free extrapolations as diagnostics.
+
+The Saha columns use a separate illustrative thermal ionization profile
+for ion stages II and III, scaled from zero to one solar element inventory.
+Solve charge neutrality in each layer for 70 elements heavier than helium,
+using solar number ratios, two ionization energies from the ExoJAX NIST
+table, BC16 partition functions and a hydrogen mass fraction of 0.74.
+Hold that electron density fixed in each response. Treat all donors as
+gas-phase atoms and ions. This omits molecular binding, condensates,
+external ionization, and non-LTE excitation. Higher stages have blank Saha
+columns. This is a sensitivity check for a fixed photosphere.
+
+Results
+The maximum capped improvement was 0.021949 before NH3 and 0.040777 after
+NH3, both for Ce III. The largest after NH3 with extra calibration modes
+was 0.136248. With Saha populations Ti II led at 4.80e-18 after NH3.
+Cr III's nominal free gain of 1598 after NH3 would require 3.0e16 times
+the solar Cr inventory. It yields 1.05e-13 at the reference cap.
+No gain here represents a detection significance.
+
+Independently projecting by least squares verified all 84 responses on
+both fits with and without the extra calibration terms. Regenerating the
+fits and scores from the saved layer inputs reproduced both CSVs exactly.
+Nonlinear refits fixed the target ion at one full solar element inventory
+and reoptimized the existing parameters. The main-width predictions and
+refits agreed within one percent. A negative fixed-inventory gain indicates
+a worse fit. OrthRAMP allows the ion amplitude to return to zero.
+Ion      HWHM at 296 K, 1 atm    Gain before NH3     Gain after NH3
+Ce III                  0.03          0.04620349         0.06449331
+Ce III                  0.06          0.02193229         0.04075551
+Ce III                  0.12         -0.00948111         0.01123735
+Ti II                   0.03          0.00063515         0.00055602
+Ti II                   0.06          0.00064455         0.00057128
+Ti II                   0.12          0.00064535         0.00057680

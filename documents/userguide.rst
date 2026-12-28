@@ -28,9 +28,11 @@ Opacity Calculation
 
    userguide/opacalc.rst
    userguide/alkali.rst
+   tutorials/alkali_models.rst
    userguide/hjerting.rst
    userguide/modit.rst
    userguide/premodit.rst
+   userguide/lbd_hdf5.rst
    userguide/diffgrid.rst
    userguide/saveopa.rst
    userguide/save_diffgrid.rst
@@ -72,7 +74,7 @@ Clouds
 
    userguide/vterm.rst
    userguide/amp.rst
-   userguide/comp_pymiescatt.rst
+   userguide/comp_miepython.rst
    userguide/amclouds_comparison_virga.rst
 
 Radiative Transfer
@@ -95,6 +97,7 @@ Atmospheric Structure
    :maxdepth: 1
 
    userguide/rce.rst
+   userguide/rce_entropy.rst
 
 Spectral Operators
 =======================

@@ -1,0 +1,43 @@
+OrthRAMP | Luhman 16B | diagnostic wavelengths | 2026-12-19
+ExoJAX 5cf3870a1f34d722eb991bb62efe7f6dacc1d6a4
+
+The selection code uses the observed wavelengths and uncertainties, with
+the flux residual set to zero in OrthRAMP. The reference is parameters.dat.
+For HF set the reference HF abundance to zero and vary CO, H2O, CH4, cloud
+pressure, RV, projected rotation and four normalizations. For NH3 include
+HF in the baseline and add its abundance to those ten derivatives. The
+candidate coordinate is ppm by mass. Use the same fixed atmosphere,
+PreMODIT caches, CIA files and CPU float64 environment as run.txt and
+scan.txt. The cache version and grid resolution warnings still apply.
+Here NH3 uses the 2427-line ExoMolHR template from scan.txt.
+20251206022916__14N-1H3__1300.0K.csv SHA-256
+1b0f68c6a21f784136acd9a6433c7fef12748ba8c22467afb885f52096c42cdc
+
+window_models.npz contains numerical model outputs only.
+  wave_A             Observed wavelengths in Angstrom, 3989 accepted pixels.
+  {gas}_reference    Whitened normal response, reference flux, d(flux)/d(RV).
+  {gas}_predictions  Wavelength, fitted baseline flux, extended flux and
+                     baseline RV derivative within 6 Angstrom of each center.
+
+Rank 672 fully covered 10 Angstrom windows on a 0.5 Angstrom grid. Reject
+sampling gaps above 0.2 Angstrom anywhere in the window and its 3 Angstrom
+guards. In each window remove the span of the whitened baseline times a
+quadratic polynomial and the whitened RV derivative. Rank the squared
+remaining response norm within each gas and greedily keep three windows
+with disjoint guards. These are observed window centers, not line positions.
+
+The supplementary transfer calculation withheld all three windows and
+guards together for each gas. Refit the baseline and extended models on
+3571 pixels for HF (0.853622 ppm) and 3566 for NH3 (18.874246 ppm).
+The saved predictions use one abundance for all three windows per gas.
+Use one common projection from the training baseline for both prediction
+errors. Positive gain is the decrease in their squared whitened norms.
+The 8 and 12 Angstrom checks keep the centers and fits fixed.
+
+The selector reproduced the centers from a separate local QR projection.
+The plotting script replays selection and verifies all 18 gains from the
+archive, diagnostic_windows.csv and the bundled CRIRES spectrum with
+independent least-squares projections. The transfer calculation needs the
+external opacities and supplementary scripts. These tests reuse a spectrum
+already inspected during the absorber search and do not measure detection
+significance or rule out competing sources of opacity.

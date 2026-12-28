@@ -11,12 +11,9 @@ examples/opaHF.zarr
 examples/opaCO.zarr
 
 # Local example and test artifacts
+/results/
 .vscode/
 codex_log.txt
-wasp39bckd_workmemo.txt
-wasp39b_transmission_spectrum.png
-examples/wasp39b_transmission_spectrum.png
-examples/path_to/
 .database/
 H2O/
 CO/

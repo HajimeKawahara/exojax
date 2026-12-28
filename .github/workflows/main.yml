@@ -1,9 +1,7 @@
 name: Run pytest
 
 on:
-  # Run on pushes and PRs to develop and master
-  push:
-    branches: [ "develop", "master" ]
+  # Test PRs before merging; avoid duplicate runs on merge pushes.
   pull_request:
     branches: [ "develop", "master" ]
 
@@ -38,14 +36,28 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: "pip"  # Enable pip cache to speed up installs
 
+      - name: Check documentation notebooks for saved outputs
+        if: strategy.job-index == 0
+        shell: python
+        run: |
+          import json
+          from pathlib import Path
+
+          for path in Path("documents").rglob("*.ipynb"):
+              cells = json.loads(path.read_bytes())["cells"]
+              if any(c.get("outputs") or c.get("execution_count") is not None for c in cells):
+                  raise SystemExit(f"Run jupyter nbconvert --clear-output '{path}' before committing.")
+
       # Install the package and test dependencies
       - name: Install project
         run: |
           python -m pip install --upgrade pip
-          # Install the package using PEP 517/518 (pyproject.toml)
-          pip install .
-          # Install test runner and any test-only deps if needed
-          pip install pytest
+          # Exercise the OrthRAMP extra on one interpreter and the base install on the others.
+          if [ "${{ matrix.python-version }}" = "3.12" ]; then
+            python -m pip install ".[orthramp]" pytest
+          else
+            python -m pip install . pytest
+          fi
 
       # Run pytest and always produce a JUnit XML report
       - name: Run pytest
@@ -54,8 +66,14 @@ jobs:
           MPLBACKEND: Agg
         run: |
           mkdir -p results
-          # Use --junitxml (correct long option name)
-          python -m pytest tests/unittests tests/integration/offline --durations=20 --junitxml results/pytest.xml
+          # Release unit-test fixtures and JAX caches before the heavier
+          # offline tests. Run both suites even if the first one fails.
+          pytest_status=0
+          python -m pytest tests/unittests --durations=20 \
+            --junitxml results/pytest-unit.xml || pytest_status=1
+          python -m pytest tests/integration/offline --durations=20 \
+            --junitxml results/pytest-offline.xml || pytest_status=1
+          exit "$pytest_status"
 
       # Upload raw JUnit XML as an artifact (useful for debugging)
       - name: Upload Unit Test Results
@@ -65,16 +83,9 @@ jobs:
           name: unit-test-results-py${{ matrix.python-version }}
           path: results/*.xml
 
-      # Download artifacts so the publish step can glob over them
-      - name: Download Artifacts
-        if: ${{ always() }}
-        uses: actions/download-artifact@v4
-        with:
-          path: artifacts
-
-      # Publish test results to the Checks tab and PR comment
+      # Publish this job's local report without downloading it again.
       - name: Publish Unit Test Results
         if: ${{ always() }}
         uses: EnricoMi/publish-unit-test-result-action@v2
         with:
-          files: artifacts/**/*.xml
+          files: results/*.xml
